@@ -9,7 +9,9 @@
     { "pattern": "www.sealforge.auction", "custom_domain": true }
   ],
   "vars": {
-    "ORIGIN_HOST": "sealforge.udokaam.dev"
+    // A tunnel hostname in this zone: a cross-zone origin would hide visitors'
+    // addresses from the rate limiter (see src/index.js).
+    "ORIGIN_HOST": "origin.sealforge.auction"
   }
   // EDGE_KEY is a secret: `wrangler secret put EDGE_KEY`
 }

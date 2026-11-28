@@ -29,6 +29,7 @@ All notable changes to sealForge are recorded here. The format follows [Keep a C
 
 ### Fixed
 
+- Visitors on `sealforge.auction` no longer share one rate-limit budget. The edge Worker forwarded to a hostname in another Cloudflare zone, where Cloudflare replaces the visitor's address with a fixed Worker address; it now forwards to `origin.sealforge.auction` in its own zone and sets `x-real-ip` from Cloudflare's `cf-connecting-ip`.
 - FROST signing nonces are consumed before a share is sent, and the escrow address is checkable by trustees and bidders, not only the coordinator (F9, F10). (#39)
 - An open auction can no longer be cancelled while a bid may be unscanned. (#42)
 - Malformed trustee lists, unverified escrows on any payment path, and a public page that differs from what trustees attested are all refused (F13, F14, F15). (#44, #45, #46)

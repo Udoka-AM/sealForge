@@ -8,4 +8,6 @@ ingress:
     service: http://web:3000
   - hostname: sealforge-lwd.example.org  # gRPC-web, = SF_LWD_HOST
     service: http://envoy:8081
+  - hostname: origin.example.net         # the public-domain Worker's ORIGIN_HOST, in the Worker's own zone
+    service: http://web:3000
   - service: http_status:404

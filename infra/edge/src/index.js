@@ -5,8 +5,16 @@
 // public domain and forwards each request there, so the domain can change
 // before mainnet without touching the server.
 //
-// Privacy: nothing is logged here. Client IPs are not forwarded to the origin
-// beyond what Cloudflare itself adds.
+// ORIGIN_HOST must be a hostname in this Worker's own zone. When a Worker
+// fetches a hostname in another Cloudflare zone, Cloudflare replaces the
+// visitor's address with one fixed Worker address, so the coordinator would
+// see every visitor as the same client and the per-client rate limits would
+// become one limit shared by everyone. Within the zone, Cloudflare takes the
+// visitor's address from x-real-ip, which is set below.
+//
+// Privacy: nothing is logged here. The visitor's address reaches the origin
+// only as Cloudflare would pass it on a direct visit; the coordinator hashes
+// it with a key drawn at startup and never stores or logs it.
 
 const CANONICAL_HOST = "sealforge.auction";
 
@@ -26,6 +34,14 @@ export default {
     origin.port = "";
 
     const headers = new Headers(request.headers);
+    // Taken from Cloudflare's own header, so a visitor can't pick the address
+    // their rate limit is counted against by sending x-real-ip themselves.
+    const client = request.headers.get("cf-connecting-ip");
+    if (client) {
+      headers.set("x-real-ip", client);
+    } else {
+      headers.delete("x-real-ip");
+    }
     // Lets the origin zone tell Worker traffic from direct visits, so the old
     // hostname can redirect people here without looping.
     headers.set("x-sealforge-edge", env.EDGE_KEY);
