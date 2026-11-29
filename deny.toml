@@ -19,6 +19,11 @@ ignore = [
     # tokio release fixes it yet.
     { id = "RUSTSEC-2026-0386", reason = "tokio AsyncFd constructors, not used by us" },
     { id = "RUSTSEC-2026-0543", reason = "chrono marked unmaintained; transitive, no replacement upstream yet" },
+    # Wrong scalar multiplication results in curve25519-dalek's AVX-512 backend.
+    # 4.x selects that backend only when built with nightly Rust; we pin stable
+    # (rust-toolchain.toml) and set no backend cfg, so it is never compiled in.
+    # Fixed in 5.1.0, which arrives with crypto_box and ed25519-dalek majors.
+    { id = "RUSTSEC-2026-0620", reason = "AVX-512 backend needs nightly in 4.x; we build with pinned stable" },
 ]
 yanked = "warn"
 
