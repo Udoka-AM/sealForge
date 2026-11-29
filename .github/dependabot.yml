@@ -31,6 +31,10 @@ updates:
         update-types: [version-update:semver-major]
       - dependency-name: ed25519-dalek
         update-types: [version-update:semver-major]
+      # SecretVec crosses into zcash_client_backend (create_account), so our
+      # secrecy must be the version librustzcash uses; it moves with librustzcash.
+      - dependency-name: secrecy
+        versions: [">=0.9"]
     labels: [dependencies, rust]
 
   - package-ecosystem: npm

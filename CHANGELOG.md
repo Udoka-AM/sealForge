@@ -30,6 +30,7 @@ All notable changes to sealForge are recorded here. The format follows [Keep a C
 
 ### Fixed
 
+- The regtest dev wallet and escrow examples (`--features dev-wallet`) build again. A Dependabot update had moved `secrecy` to 0.10, but the seed passed to `zcash_client_backend` must be its own `secrecy` 0.8 type. `secrecy` is pinned to librustzcash's version, and CI now runs clippy with the feature.
 - Visitors on `sealforge.auction` no longer share one rate-limit budget. The edge Worker forwarded to a hostname in another Cloudflare zone, where Cloudflare replaces the visitor's address with a fixed Worker address; it now forwards to `origin.sealforge.auction` in its own zone and sets `x-real-ip` from Cloudflare's `cf-connecting-ip`.
 - FROST signing nonces are consumed before a share is sent, and the escrow address is checkable by trustees and bidders, not only the coordinator (F9, F10). (#39)
 - An open auction can no longer be cancelled while a bid may be unscanned. (#42)
