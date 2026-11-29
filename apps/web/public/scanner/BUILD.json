@@ -1,10 +1,10 @@
 {
   "crate": "sealforge-scan",
   "version": "0.1.0",
-  "git_commit": "a8388151304f2e08db4bcff65d891bc43732d644",
+  "git_commit": "abab471ea4d443d255659f09f2d4ea1536833472",
   "source_dirty": false,
   "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)",
   "clang": "Debian clang version 19.1.7 (3+b1)",
   "wasm_bindgen": "0.2.129",
-  "wasm_sha256": "eb39bc23b74848e7f4f7ac0e5460825fd64f9e7b845a0632b562d2d951d4cf6c"
+  "wasm_sha256": "cf636bf1877db9decc934d110c51e2b39371d26b52d640c61145927c116bf621"
 }
