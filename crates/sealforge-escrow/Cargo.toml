@@ -16,6 +16,8 @@ address = ["dep:orchard", "dep:zcash_keys", "dep:zcash_protocol", "dep:bech32"]
 
 [dependencies]
 bech32 = { workspace = true, optional = true }
+blake2b_simd.workspace = true
+blake3.workspace = true
 serde.workspace = true
 zeroize.workspace = true
 thiserror.workspace = true
