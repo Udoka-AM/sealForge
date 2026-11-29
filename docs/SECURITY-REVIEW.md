@@ -43,6 +43,7 @@
 | Asset | Where it lives | If stolen |
 |---|---|---|
 | Trustee FROST share | Trustee's disk (`key-package.hex`, 0600), or browser memory while `/trustee` is open | One share can't spend. Two can, together with the escrow FVK |
+| Escrow `sk` (ZIP 2005) | Each trustee's disk (`escrow-sk.secret`, 0600) and backup string (version 2). Never on the coordinator, which keeps only a commitment to it | Views the escrow, and gives `qsk`, which the ZIP 2005 Recovery Protocol needs together with a signature under `ak`. Can't spend without two shares |
 | Escrow UFVK | Coordinator DB, encrypted with `SF_DATA_KEY` | Bids become visible before close (breaks sealing). Can't spend without two shares |
 | `SF_DATA_KEY` | Coordinator environment, password manager, offline copy | With a DB dump: UFVKs and refund addresses. **If lost, escrows can't be spent** (see `infra/README.md` §Backups) |
 | Organiser key | `~/.sealforge/organiser.key`, or a non-extractable WebCrypto key in IndexedDB | Can create, open, publish and cancel that organiser's auctions. Can't move funds |

@@ -291,6 +291,12 @@ pub struct PostRound2 {
 pub struct CompleteDkg {
     /// Serialized FROST public key package (hex).
     pub public_key_package: String,
+    /// `H_commit(sk)` of the escrow's ZIP 2005 `sk` (hex, 32 bytes), which the
+    /// trustees agreed on from their contributions. All three must match.
+    pub sk_commitment: String,
+    /// `nk ‖ qk` from that `sk` (hex, 64 bytes): what the coordinator needs to
+    /// build the escrow's viewing key. Viewing power only; no `qsk`.
+    pub view_parts: String,
 }
 
 // ---------------------------------------------------------------------------

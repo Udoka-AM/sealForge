@@ -6,7 +6,7 @@ All notable changes to sealForge are recorded here. The format follows [Keep a C
 
 ### Added
 
-- ZIP 2005 key derivation for escrows (`sealforge_escrow::zip2005`): the trustees' shared `sk` from their contributions (draft ZIP 312), and `nk`, `qsk`, `qk` and `rivk` from it, checked against `orchard` and an independent implementation. Not yet used by key generation; that follows in the second part of #108.
+- ZIP 2005 key derivation for escrows (`sealforge_escrow::zip2005`): the trustees' shared `sk` from their contributions (draft ZIP 312), and `nk`, `qsk`, `qk` and `rivk` from it, checked against `orchard` and an independent implementation. (#108)
 - Per-client API rate limits (GCRA) for reads and writes, keyed by a salted hash of the client address that is never stored or logged, plus a cap on requests in flight. Over-budget requests get `429` with `Retry-After`. (#77)
 - Retention: 30 days after an auction is settled or cancelled, its escrow viewing key, escrow wallet file and bidders' refund addresses are erased, with an audit-log entry recording counts only. (#80)
 - Protocol fee: an auction carries a rate of 0 or 5% to 15% of its proceeds, fixed before it opens and paid as a second output of the payout. Trustees refuse a payout with the wrong amount or address, or one that pays the fee twice; the auditor recomputes it. The operator sets an auction's rate through an admin endpoint (`SF_ADMIN_TOKEN`). (#75)
@@ -20,6 +20,7 @@ All notable changes to sealForge are recorded here. The format follows [Keep a C
 
 ### Changed
 
+- **Escrow keys follow ZIP 2005.** The trustees agree on each escrow's `sk` during key generation: each sends the others a contribution inside its sealed round 2 message. `nk` and `rivk` are derived from it, so escrows stay recoverable through the ZIP 2005 Recovery Protocol if the current Orchard spend path is ever disabled. The coordinator no longer samples `nk` and `rivk`: it receives `nk ‖ qk` and a commitment to `sk` from each trustee and builds the escrow only if all three agree (`409 dkg_mismatch` otherwise). It never sees `sk` or `qsk`. Trustee backups are now version 2 and carry `sk`; version 1 strings still decode. `escrow local-dkg` writes the dealer's `escrow.sk`. Trustees and coordinator must run this version together; key generation started with older software must be restarted. (#108)
 - librustzcash moved from pre-release pins to the final releases (`zcash_primitives` 0.31.1, `zcash_client_backend` 0.25.0, `zcash_client_sqlite` 0.23.0, `zcash_keys` 0.17.0, `zcash_protocol` 0.11.0, `pczt` 0.10.0), declared once in the workspace manifest. The WebAssembly modules are rebuilt against them. Under NU7 the default transaction expiry is now 120 blocks (ZIP 218, about 50 minutes at 25-second blocks); the browser wallet reads each payment's expiry from the transaction instead of assuming 40 blocks.
 - Mainnet auctions open only when all three trustees have certified a long-term key, and the escrow check in browsers, the trustee CLI and `sealforge-audit` fails on mainnet otherwise. Per-auction value caps were decided against. (#78)
 - Strict nonce-based Content Security Policy: `'unsafe-inline'` is gone from `script-src`; pages render per request with a fresh nonce. (#79)

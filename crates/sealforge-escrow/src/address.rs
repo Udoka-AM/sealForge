@@ -1,13 +1,12 @@
 //! Escrow viewing keys and address.
 //!
 //! Orchard full viewing key = `ak ‖ nk ‖ rivk`. `ak` is the FROST group key
-//! (even Y). `nk` and `rivk` grant viewing power, not spending power. They are
-//! sampled once, with the OS CSPRNG, by the **coordinator** when the last
-//! trustee completes the DKG (`sealforge-coordinator::routes::dkg::complete`
-//! calls [`escrow_fvk`] with `OsRng`), and the resulting UFVK is stored
-//! encrypted (`auctions.escrow_ufvk_enc`, `pgp_sym_encrypt` with `SF_DATA_KEY`).
-//! ZIP 312 does not specify how `nk` and `rivk` are generated; who samples them
-//! is a sealForge trust assumption, documented in docs/THREAT-MODEL.md.
+//! (even Y). `nk` and `rivk` grant viewing power, not spending power. Both
+//! come from the `sk` the trustees agree on during key generation, as ZIP 2005
+//! requires ([`crate::zip2005`]): each trustee reports `nk` and `qk` when it
+//! completes, and the coordinator builds the FVK with [`escrow_fvk_zip2005`]
+//! once all three agree. The UFVK is stored encrypted
+//! (`auctions.escrow_ufvk_enc`, `pgp_sym_encrypt` with `SF_DATA_KEY`).
 
 use orchard::keys::{FullViewingKey, Scope};
 use rand::{CryptoRng, RngCore};
@@ -31,25 +30,19 @@ impl Parameters for EncodingParams {
 
 use crate::EscrowError;
 
-/// Build the escrow FVK from the group key and freshly sampled `nk` and `rivk`.
+/// A trusted dealer's escrow FVK: one party draws `sk` and derives the rest as
+/// ZIP 2005 requires. Draft ZIP 312 allows this only with dealer key
+/// generation (`sealforge escrow local-dkg`, and tests); key generation with
+/// the trustees agrees on `sk` from their contributions instead
+/// ([`crate::zip2005::EscrowSk::from_contributions`]). Returns `sk`, which the
+/// trustees must keep: without it the escrow is not recoverable.
 pub fn escrow_fvk<R: RngCore + CryptoRng>(
     ak: &[u8; 32],
     rng: &mut R,
-) -> Result<FullViewingKey, EscrowError> {
-    // Rejection-sample canonical field encodings. Clearing the top two bits
-    // keeps both values below the Pallas moduli (~2^254), so this almost
-    // always succeeds on the first try.
-    for _ in 0..64 {
-        let mut bytes = [0u8; 96];
-        bytes[..32].copy_from_slice(ak);
-        rng.fill_bytes(&mut bytes[32..]);
-        bytes[63] &= 0x3f;
-        bytes[95] &= 0x3f;
-        if let Some(fvk) = FullViewingKey::from_bytes(&bytes) {
-            return Ok(fvk);
-        }
-    }
-    Err(EscrowError::KeyDerivation)
+) -> Result<(FullViewingKey, crate::zip2005::EscrowSk), EscrowError> {
+    let sk = crate::zip2005::EscrowSk::random(rng);
+    let fvk = escrow_fvk_zip2005(ak, &sk.view_parts())?;
+    Ok((fvk, sk))
 }
 
 /// Build the escrow FVK from the group key and the trustees' ZIP 2005 view
@@ -125,7 +118,7 @@ mod tests {
         let (_, pubkeys) = dkg::run_local(Threshold::default(), &mut OsRng).unwrap();
         let ak = dkg::group_key_bytes(&pubkeys).unwrap();
         let params = EncodingParams(NetworkType::Test);
-        let fvk = escrow_fvk(&ak, &mut OsRng).unwrap();
+        let (fvk, _) = escrow_fvk(&ak, &mut OsRng).unwrap();
         let ua = escrow_address(&fvk, &params).unwrap();
 
         let rebuilt = escrow_fvk_from_parts(&ak, &view_secret(&fvk)).unwrap();

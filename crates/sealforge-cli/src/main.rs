@@ -104,8 +104,8 @@ enum TrusteeCommand {
     /// Check the auction's public page against the escrow address you signed,
     /// and print your key for bidders. Run it once the auction opens.
     Check { code: String },
-    /// Print your backup string for an auction: your key share and the
-    /// escrow's viewing key. With a second trustee's backup it spends the
+    /// Print your backup string for an auction: your key share, the escrow's
+    /// viewing key and its ZIP 2005 sk. With a second trustee's backup it spends the
     /// escrow, even without the coordinator. Keep it offline; never share it.
     Backup { code: String },
     /// Check a backup string against this machine's keystore without writing
@@ -309,6 +309,12 @@ async fn main() -> anyhow::Result<()> {
                     h => format!(" (scan from height {h})"),
                 }
             );
+            if !check.recoverable {
+                println!(
+                    "This escrow is from before ZIP 2005 key generation: it has no sk, so it \
+                     can't be recovered if the current Orchard spend path is ever disabled."
+                );
+            }
         }
         Command::Trustee(TrusteeCommand::Check { code }) => {
             let key = trustee::my_key(&store, &code)?;
@@ -613,7 +619,9 @@ fn local_dkg(out: &std::path::Path, network: &str) -> anyhow::Result<()> {
     }
 
     let ak = dkg::group_key_bytes(&pubkeys)?;
-    let fvk = address::escrow_fvk(&ak, &mut OsRng)?;
+    // A dealer draws the escrow's ZIP 2005 sk (draft ZIP 312 allows this with
+    // dealer key generation). Each trustee keeps it with its share.
+    let (fvk, sk) = address::escrow_fvk(&ak, &mut OsRng)?;
     let params = EncodingParams(if network == "regtest" {
         NetworkType::Regtest
     } else {
@@ -624,6 +632,10 @@ fn local_dkg(out: &std::path::Path, network: &str) -> anyhow::Result<()> {
     write_private(
         &out.join("escrow.fvk"),
         hex::encode(fvk.to_bytes()).as_bytes(),
+    )?;
+    write_private(
+        &out.join("escrow.sk"),
+        hex::encode(*sk.to_bytes()).as_bytes(),
     )?;
     write_private(
         &out.join("public-key-package.hex"),
@@ -644,9 +656,13 @@ fn local_dkg(out: &std::path::Path, network: &str) -> anyhow::Result<()> {
 
     println!("Escrow UA ({network}): {ua}");
     println!(
-        "Wrote 3 trustee key shares, escrow.fvk and escrow.json to {}",
+        "Wrote 3 trustee key shares, escrow.fvk, escrow.sk and escrow.json to {}",
         out.display()
     );
     println!("Keep these files private. They control the escrow.");
+    println!(
+        "escrow.sk is the escrow's ZIP 2005 sk: keep it with the shares, or the escrow can't be \
+         recovered if the current Orchard spend path is ever disabled."
+    );
     Ok(())
 }

@@ -13,7 +13,7 @@ use zcash_protocol::consensus::NetworkType;
 #[test]
 fn the_vendored_encoding_gives_the_escrow_address() {
     let (_, pubkeys) = dkg::run_local(Threshold::default(), &mut OsRng).unwrap();
-    let fvk = escrow_fvk(&dkg::group_key_bytes(&pubkeys).unwrap(), &mut OsRng).unwrap();
+    let (fvk, _) = escrow_fvk(&dkg::group_key_bytes(&pubkeys).unwrap(), &mut OsRng).unwrap();
     for network in [NetworkType::Main, NetworkType::Test, NetworkType::Regtest] {
         assert_eq!(
             keys::encode_address(

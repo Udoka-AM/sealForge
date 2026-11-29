@@ -244,6 +244,19 @@ async fn three_trustees_run_the_dkg_through_the_coordinator(db: PgPool) {
     .unwrap();
     assert_eq!(status, AuctionStatus::Ready);
     assert!(ufvk.starts_with("uviewtest1"));
+
+    // ZIP 2005 (#108): every trustee reported the same commitment to the sk
+    // they agreed on, and the coordinator cleared the nk ‖ qk they sent once
+    // the viewing key was built.
+    let (commitments, parts_left): (i64, i64) = sqlx::query_as(
+        "SELECT count(DISTINCT sk_commitment), count(escrow_view_parts_enc) FROM trustees \
+         WHERE auction_id = (SELECT id FROM auctions WHERE code = $1) AND sk_commitment IS NOT NULL",
+    )
+    .bind(&code)
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    assert_eq!((commitments, parts_left), (1, 0));
     let leftover: i64 = sqlx::query_scalar("SELECT count(*) FROM dkg_packages")
         .fetch_one(&db)
         .await
@@ -796,6 +809,10 @@ async fn three_trustees_run_the_dkg_through_the_coordinator(db: PgPool) {
             (check.slot, check.escrow_ua.as_str()),
             (i as u16 + 1, escrow.as_str())
         );
+        assert!(
+            check.recoverable,
+            "a version 2 backup, with the escrow's sk"
+        );
         let other = &backups[(i + 1) % 3];
         assert!(
             trustee::check_backup(t, &code, other).is_err(),
@@ -818,6 +835,13 @@ async fn three_trustees_run_the_dkg_through_the_coordinator(db: PgPool) {
             .unwrap(),
             escrow
         );
+        // Both carry the same sk (ZIP 2005), and the viewing key that gives
+        // the coordinator's escrow address (checked above) is derived from it:
+        // sk and ak alone rebuild it, as the Recovery Protocol needs.
+        let sk0 = pair[0].sk().expect("version 2");
+        let sk2 = pair[1].sk().expect("version 2");
+        assert_eq!(*sk0.to_bytes(), *sk2.to_bytes());
+        assert_eq!(sk0.view_parts().fvk_bytes(&pair[0].ak()), pair[0].fvk);
         let (restored, group) = recover_group(&pair).unwrap();
         let request = signing::SpendAuthRequest {
             sighash: random_alpha(),
@@ -958,4 +982,69 @@ async fn three_trustees_run_the_dkg_through_the_coordinator(db: PgPool) {
     ));
 
     std::fs::remove_dir_all(&root).ok();
+}
+
+/// ZIP 2005 (#108): the trustees must agree on the escrow's sk. A trustee whose
+/// own contribution isn't the one it sent the others derives another sk, and
+/// the coordinator refuses to create the escrow from disagreeing reports.
+#[sqlx::test(migrations = "../../migrations")]
+async fn trustees_that_derive_different_escrow_keys_get_no_escrow(db: PgPool) {
+    let (url, _state) = start_coordinator(db.clone()).await;
+    let root = std::env::temp_dir().join(format!("sealforge-e2e-{}", rand::random::<u64>()));
+    let org = Keystore::new(root.join("organiser"));
+    let trustees: Vec<Keystore> = (1..=3)
+        .map(|i| Keystore::new(root.join(format!("trustee-{i}"))))
+        .collect();
+    organiser::init(&org, &url, "org-invite", "Demo Organiser")
+        .await
+        .unwrap();
+    let config = root.join("auction.toml");
+    let example = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/auction.toml"
+    ))
+    .unwrap();
+    std::fs::write(&config, example.replace("utest1...", TESTNET_UA)).unwrap();
+    let created = organiser::auction_new(&org, &url, &config).await.unwrap();
+    let code = created.auction.code.clone();
+    for (t, invite) in trustees.iter().zip(&created.trustee_invites) {
+        trustee::join(t, &url, &invite.invite_code).await.unwrap();
+    }
+
+    // Step until every trustee has sent round 2, and no further.
+    'steps: for _ in 0..6 {
+        for t in &trustees {
+            if trustee::dkg_step(t, &url, &code).await.unwrap() == DkgProgress::SentRound2
+                && trustees
+                    .iter()
+                    .all(|t| t.trustee_dir(&code).join("round2.out.json").exists())
+            {
+                break 'steps;
+            }
+        }
+    }
+    let contribution = trustees[2]
+        .trustee_dir(&code)
+        .join("sk-contribution.secret");
+    assert!(contribution.exists(), "round 2 drew a contribution");
+    // Trustee 3's copy of its own contribution no longer matches what it sent.
+    std::fs::write(&contribution, [0x5a; 32]).unwrap();
+
+    let mut refused = false;
+    for _ in 0..6 {
+        for t in &trustees {
+            if let Err(e) = trustee::dkg_step(t, &url, &code).await {
+                assert!(e.to_string().contains("dkg_mismatch"), "{e}");
+                refused = true;
+            }
+        }
+    }
+    assert!(refused, "the coordinator refused the disagreeing reports");
+    let (status, escrow_ua): (AuctionStatus, Option<String>) =
+        sqlx::query_as("SELECT status, escrow_ua FROM auctions WHERE code = $1")
+            .bind(&code)
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    assert_eq!((status, escrow_ua), (AuctionStatus::Dkg, None));
 }

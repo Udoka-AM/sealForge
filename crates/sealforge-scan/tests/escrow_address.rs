@@ -12,7 +12,7 @@ use zcash_protocol::consensus::NetworkType;
 fn escrow() -> (String, String) {
     let (_, pubkeys) = dkg::run_local(Threshold::default(), &mut OsRng).unwrap();
     let ak = dkg::group_key_bytes(&pubkeys).unwrap();
-    let fvk = escrow_fvk(&ak, &mut OsRng).unwrap();
+    let (fvk, _) = escrow_fvk(&ak, &mut OsRng).unwrap();
     let params = EncodingParams(NetworkType::Test);
     let ua = escrow_address(&fvk, &params).unwrap();
     let (_, uivk) = escrow_view_keys(&fvk, &params).unwrap();

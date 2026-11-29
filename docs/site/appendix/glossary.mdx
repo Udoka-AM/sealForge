@@ -7,7 +7,8 @@ keywords: ["glossary", "terms"]
 | Term | Meaning here |
 |---|---|
 | **α (alpha)** | The spend authorization randomizer for one Orchard/Ironwood action. Fixed in the PCZT by the IO finalizer. Trustees sign with their shares randomized by α |
-| **`ak`, `nk`, `rivk`** | The three components of an Orchard full viewing key. `ak` is the spend validating key (here the FROST group key); `nk` and `rivk` are viewing components (here sampled by the coordinator) |
+| **`ak`, `nk`, `rivk`** | The three components of an Orchard full viewing key. `ak` is the spend validating key (here the FROST group key); `nk` and `rivk` are viewing components (here derived from the trustees' `sk`, as ZIP 2005 requires) |
+| **`sk`, `qsk`** | Here, the 32-byte value the trustees agree on during key generation, from one contribution each, and the quantum spending key derived from it. `qsk` is what the ZIP 2005 Recovery Protocol needs if the current Orchard spend path is ever disabled. Only the trustees know them |
 | **`rk`** | The randomized spend validating key, `rk = ak + [α]G`. A spend signature must verify under it |
 | **Canonical denomination** | A refund note value of \{1, 2, 5\} × 10^k zatoshi between 0.0001 and 5,000 ZEC ([2.7](/protocol/refunds)) |
 | **Clearing price** | In uniform-price mode, the amount every winner pays: the lowest winning bid ([2.6](/protocol/clearing)) |

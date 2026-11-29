@@ -81,6 +81,13 @@ impl EscrowSk {
         Ok(Self(h.finalize().as_bytes().try_into().expect("32 bytes")))
     }
 
+    /// A random `sk` drawn by one party. Draft ZIP 312 allows this only with
+    /// trusted-dealer key generation (`sealforge escrow local-dkg`); a DKG uses
+    /// [`EscrowSk::from_contributions`].
+    pub fn random<R: RngCore + CryptoRng>(rng: &mut R) -> Self {
+        Self(*contribution(rng))
+    }
+
     /// Restore from the 32 bytes of a backup.
     pub fn from_bytes(bytes: [u8; CONTRIBUTION_LEN]) -> Self {
         Self(bytes)
@@ -154,6 +161,47 @@ impl ViewParts {
         out[32..64].copy_from_slice(&self.nk);
         out[64..].copy_from_slice(&rivk_ext(&self.qk, ak, &self.nk));
         out
+    }
+}
+
+/// Tag of a round 2 message that carries the sender's contribution to `sk`.
+/// A serialized FROST round 2 package starts with a zero byte, so a message
+/// from software that predates ZIP 2005 key generation is refused, not misread.
+const ROUND2_WITH_CONTRIBUTION: u8 = 0x02;
+
+/// The plaintext of a round 2 message to one other trustee, before it is
+/// sealed to that trustee: `0x02 ‖ contribution ‖ FROST round 2 package`.
+pub fn round2_plaintext(
+    contribution: &[u8; CONTRIBUTION_LEN],
+    frost_package: &[u8],
+) -> Zeroizing<Vec<u8>> {
+    let mut out = Zeroizing::new(Vec::with_capacity(
+        1 + CONTRIBUTION_LEN + frost_package.len(),
+    ));
+    out.push(ROUND2_WITH_CONTRIBUTION);
+    out.extend_from_slice(contribution);
+    out.extend_from_slice(frost_package);
+    out
+}
+
+/// Split an opened round 2 message into the sender's contribution and its
+/// FROST round 2 package.
+pub fn open_round2_plaintext(
+    plaintext: &[u8],
+) -> Result<(Zeroizing<[u8; CONTRIBUTION_LEN]>, &[u8]), EscrowError> {
+    match plaintext.split_first() {
+        Some((&ROUND2_WITH_CONTRIBUTION, rest)) if rest.len() > CONTRIBUTION_LEN => {
+            let (contribution, package) = rest.split_at(CONTRIBUTION_LEN);
+            Ok((
+                Zeroizing::new(contribution.try_into().expect("32 bytes")),
+                package,
+            ))
+        }
+        _ => Err(EscrowError::Dkg(
+            "this round 2 message carries no contribution to the escrow's sk; the sending \
+             trustee must update sealForge and restart key generation"
+                .into(),
+        )),
     }
 }
 
@@ -268,6 +316,19 @@ mod tests {
         let mut other = parts;
         other.qk[0] ^= 1;
         assert_ne!(other.fvk_bytes(&ak)[64..], parts.fvk_bytes(&ak)[64..]);
+    }
+
+    #[test]
+    fn round2_messages_carry_the_contribution_and_refuse_the_old_format() {
+        let c = [9u8; 32];
+        let package = [0u8, 1, 2, 3];
+        let plain = round2_plaintext(&c, &package);
+        let (got, rest) = open_round2_plaintext(&plain).unwrap();
+        assert_eq!(*got, c);
+        assert_eq!(rest, package);
+        // A bare FROST package (from older software) is refused.
+        assert!(open_round2_plaintext(&package).is_err());
+        assert!(open_round2_plaintext(&[ROUND2_WITH_CONTRIBUTION; 33]).is_err());
     }
 
     /// Fixed vector, computed independently in Python (`hashlib` BLAKE2b,

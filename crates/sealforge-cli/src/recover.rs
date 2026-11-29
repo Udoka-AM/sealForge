@@ -473,12 +473,13 @@ mod tests {
     fn escrow(dir: &Path) -> (PathBuf, String) {
         std::fs::create_dir_all(dir).unwrap();
         let (keys, pubkeys) = dkg::run_local(Threshold::default(), &mut OsRng).unwrap();
-        let fvk =
+        let (fvk, sk) =
             address::escrow_fvk(&dkg::group_key_bytes(&pubkeys).unwrap(), &mut OsRng).unwrap();
         let b = Backup::new(
             &keys[&dkg::identifier(2).unwrap()],
             3,
             &fvk,
+            Some(&sk),
             NetworkType::Test,
             1,
         )
