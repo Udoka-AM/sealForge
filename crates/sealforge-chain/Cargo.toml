@@ -30,7 +30,9 @@ zcash_client_sqlite = { workspace = true, features = ["orchard", "transparent-in
 zcash_keys = { workspace = true, features = ["default", "unstable-frost"] }
 zcash_primitives = { workspace = true, features = ["default"] }
 zcash_proofs = { workspace = true, features = ["bundled-prover"], optional = true }
-secrecy = "0.10"
+# The seed type passed to zcash_client_backend's create_account, so it must
+# be the secrecy version librustzcash uses (0.8), not the newest.
+secrecy = "0.8"
 zip32 = "0.3"
 zcash_note_encryption = "0.5"
 zcash_protocol.workspace = true
