@@ -1,10 +1,10 @@
 {
   "crate": "sealforge-signer-wasm",
   "version": "0.1.0",
-  "git_commit": "a8388151304f2e08db4bcff65d891bc43732d644",
+  "git_commit": "abab471ea4d443d255659f09f2d4ea1536833472",
   "source_dirty": false,
   "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)",
   "clang": "Debian clang version 19.1.7 (3+b1)",
   "wasm_bindgen": "0.2.129",
-  "wasm_sha256": "329b78167faf0b2e0164e87472890cf50dab9bafa406e0cc95550763ac86b02c"
+  "wasm_sha256": "655954a36491672edefacac73e3f89288f08f3cfcb88766b3e484de842c4014c"
 }
