@@ -52,6 +52,17 @@ pub fn escrow_fvk<R: RngCore + CryptoRng>(
     Err(EscrowError::KeyDerivation)
 }
 
+/// Build the escrow FVK from the group key and the trustees' ZIP 2005 view
+/// parts (`nk` and `qk`, from the `sk` they agreed on). `rivk` is derived
+/// from `qk`, `ak` and `nk`, so the escrow stays recoverable under the ZIP 2005
+/// Recovery Protocol (see [`crate::zip2005`]).
+pub fn escrow_fvk_zip2005(
+    ak: &[u8; 32],
+    parts: &crate::zip2005::ViewParts,
+) -> Result<FullViewingKey, EscrowError> {
+    FullViewingKey::from_bytes(&parts.fvk_bytes(ak)).ok_or(EscrowError::KeyDerivation)
+}
+
 /// The `nk ‖ rivk` half of an escrow FVK (64 bytes). Sealed to each trustee
 /// so it can rebuild the FVK from its own copy of the group key and check the
 /// escrow address before reporting ready. Viewing power only, like the FVK.

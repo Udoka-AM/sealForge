@@ -9,6 +9,9 @@
 //!   authorization (sighash + α), producing a standard RedPallas `SpendAuth`
 //!   signature for `pczt::roles::signer::Signer::apply_ironwood_signature`.
 //!
+//! - [`zip2005`]: the shared `sk` the trustees agree on, and the escrow's
+//!   `nk`, `qsk`, `qk` and `rivk` derived from it as ZIP 2005 requires, so the
+//!   escrow stays recoverable under the ZIP 2005 Recovery Protocol.
 //! - [`backup`]: one trustee's offline backup string (signing share plus the
 //!   escrow's viewing key), enough for two trustees to spend without the
 //!   coordinator.
@@ -22,6 +25,7 @@ pub mod address;
 pub mod backup;
 pub mod dkg;
 pub mod signing;
+pub mod zip2005;
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
