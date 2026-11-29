@@ -2,29 +2,31 @@
 //! spending from an escrow without the coordinator, in one string to keep
 //! offline.
 //!
-//! The shared FROST member backup draft (zcash/zips#1432, the draft ZIP that
-//! grew out of the discussion in zcash/zips#1413; `zkfrost` version 1)
-//! stores the group's shared Orchard spending key `sk` and recomputes `nk` and
-//! `rivk` from it. A sealForge escrow has no `sk`: the coordinator samples
-//! `nk` and `rivk` directly (see [`crate::address::escrow_fvk`]), so version 1
-//! can't hold it. The draft lists these "groups with no `sk`" as an open issue
-//! for a version 2 that would carry the raw 96-byte Orchard full viewing key
-//! and a birthday height instead. Until that version is specified, this module
-//! writes that content under its own prefix, `sfbackup`, so a sealForge string
-//! is never mistaken for a `zkfrost` one. Such groups are not quantum
-//! recoverable under ZIP 2005: there is no `sk` to recover them from.
+//! The strings use their own prefix, `sfbackup`, so one is never mistaken for
+//! a string of the shared FROST member backup draft (zcash/zips#1432,
+//! `zkfrost`), whose layout differs.
 //!
-//! Payload (137 bytes), bech32m with the human-readable part `sfbackup` and no
+//! **Version 2** (169 bytes) holds the escrow's `sk`, which the trustees agreed
+//! on during key generation ([`crate::zip2005`]). `sk` gives `qsk`, which the
+//! ZIP 2005 Recovery Protocol needs, so a version 2 backup keeps the escrow
+//! recoverable if the current Orchard spend path is ever disabled. As ZIP 2005
+//! asks, keep it as carefully as the signing share. **Version 1** (137 bytes)
+//! is for escrows from before ZIP 2005 key generation, whose `nk` and `rivk`
+//! were sampled directly: they have no `sk` and are not recoverable under
+//! ZIP 2005. Version 1 strings still decode.
+//!
+//! Payload, bech32m with the human-readable part `sfbackup` and no
 //! 90-character limit:
 //!
 //! | Bytes | Field |
 //! |---|---|
-//! | 1 | version, `0x01` |
+//! | 1 | version, `0x02` (`0x01` without `sk`) |
 //! | 1 | FROST identifier (trustee slot, 1 to n) |
 //! | 1 | threshold `t` |
 //! | 1 | group size `n` |
 //! | 32 | signing share (the one that matches `ak`, after any even-y negation) |
 //! | 96 | the escrow's Orchard full viewing key `ak ‖ nk ‖ rivk` |
+//! | 32 | version 2 only: the escrow's `sk`; the viewing key must derive from it |
 //! | 1 | network: 0 mainnet, 1 testnet, 2 regtest |
 //! | 4 | birthday height, little-endian (0: unknown) |
 //!
@@ -44,14 +46,17 @@ use crate::{
         keys::{KeyPackage, PublicKeyPackage, SigningShare, VerifyingShare},
         VerifyingKey,
     },
+    zip2005::EscrowSk,
     EscrowError,
 };
 
 /// Human-readable part of a sealForge trustee backup string.
 pub const HRP: &str = "sfbackup";
-const VERSION: u8 = 1;
-/// Payload size: version, identifier, t, n, share, FVK, network, birthday.
-pub const PAYLOAD_LEN: usize = 1 + 1 + 1 + 1 + 32 + 96 + 1 + 4;
+/// Payload size of version 1: version, identifier, t, n, share, FVK,
+/// network, birthday.
+pub const PAYLOAD_LEN_V1: usize = 1 + 1 + 1 + 1 + 32 + 96 + 1 + 4;
+/// Payload size of version 2: version 1 plus the escrow's 32-byte `sk`.
+pub const PAYLOAD_LEN_V2: usize = PAYLOAD_LEN_V1 + 32;
 
 /// One trustee's backup. The signing share is wiped when this is dropped.
 pub struct Backup {
@@ -62,6 +67,9 @@ pub struct Backup {
     share: [u8; 32],
     /// The escrow's Orchard full viewing key bytes, `ak ‖ nk ‖ rivk`.
     pub fvk: [u8; 96],
+    /// The escrow's ZIP 2005 `sk` (version 2). `None` for an escrow from
+    /// before ZIP 2005 key generation.
+    sk: Option<[u8; 32]>,
     pub network: NetworkType,
     /// Height the escrow was created at, to scan from (0 if unknown).
     pub birthday_height: u32,
@@ -70,6 +78,7 @@ pub struct Backup {
 impl Drop for Backup {
     fn drop(&mut self) {
         self.share.zeroize();
+        self.sk.zeroize();
     }
 }
 
@@ -86,12 +95,15 @@ fn network_byte(network: NetworkType) -> u8 {
 }
 
 impl Backup {
-    /// Back up a trustee's key package together with the escrow's viewing key.
-    /// Refuses a viewing key whose `ak` isn't the key package's group key.
+    /// Back up a trustee's key package together with the escrow's viewing key
+    /// and, for an escrow made with ZIP 2005 key generation, its `sk`.
+    /// Refuses a viewing key whose `ak` isn't the key package's group key, or
+    /// that doesn't derive from `sk`.
     pub fn new(
         key_package: &KeyPackage,
         n: u16,
         fvk: &FullViewingKey,
+        sk: Option<&EscrowSk>,
         network: NetworkType,
         birthday_height: u32,
     ) -> Result<Backup, EscrowError> {
@@ -121,6 +133,7 @@ impl Backup {
                 .try_into()
                 .map_err(|_| bad("unexpected signing share length"))?,
             fvk,
+            sk: sk.map(|sk| *sk.to_bytes()),
             network,
             birthday_height,
         };
@@ -129,6 +142,12 @@ impl Backup {
     }
 
     fn check_shape(&self) -> Result<(), EscrowError> {
+        if let Some(sk) = &self.sk {
+            let derived = EscrowSk::from_bytes(*sk).view_parts().fvk_bytes(&self.ak());
+            if derived != self.fvk {
+                return Err(bad("the viewing key doesn't derive from the escrow's sk"));
+            }
+        }
         if self.n == 0 || self.t < 2 || self.t > self.n {
             return Err(bad(format!(
                 "threshold {} of {} is not a valid group",
@@ -144,32 +163,44 @@ impl Backup {
         Ok(())
     }
 
-    /// The raw payload (secret).
-    pub fn payload(&self) -> Zeroizing<[u8; PAYLOAD_LEN]> {
-        let mut p = Zeroizing::new([0u8; PAYLOAD_LEN]);
-        p[..4].copy_from_slice(&[VERSION, self.id, self.t, self.n]);
-        p[4..36].copy_from_slice(&self.share);
-        p[36..132].copy_from_slice(&self.fvk);
-        p[132] = network_byte(self.network);
-        p[133..].copy_from_slice(&self.birthday_height.to_le_bytes());
+    /// The raw payload (secret): version 2 with `sk`, version 1 without.
+    pub fn payload(&self) -> Zeroizing<Vec<u8>> {
+        let mut p = Zeroizing::new(Vec::with_capacity(PAYLOAD_LEN_V2));
+        let version = if self.sk.is_some() { 2 } else { 1 };
+        p.extend_from_slice(&[version, self.id, self.t, self.n]);
+        p.extend_from_slice(&self.share);
+        p.extend_from_slice(&self.fvk);
+        if let Some(sk) = &self.sk {
+            p.extend_from_slice(sk);
+        }
+        p.push(network_byte(self.network));
+        p.extend_from_slice(&self.birthday_height.to_le_bytes());
         p
     }
 
     /// Parse a payload. Rejects an unknown version, a wrong length, a bad
-    /// group shape, an unknown network, or a viewing key that isn't valid.
+    /// group shape, an unknown network, a viewing key that isn't valid, or
+    /// (version 2) one that doesn't derive from the stored `sk`.
     pub fn from_payload(payload: &[u8]) -> Result<Backup, EscrowError> {
         // The version first, so a later version is reported as such.
-        match payload.first() {
-            Some(&VERSION) => {}
+        let (version, len) = match payload.first() {
+            Some(1) => (1, PAYLOAD_LEN_V1),
+            Some(2) => (2, PAYLOAD_LEN_V2),
             other => return Err(bad(format!("backup version {other:?} is not supported"))),
-        }
-        if payload.len() != PAYLOAD_LEN {
+        };
+        if payload.len() != len {
             return Err(bad(format!(
-                "a version 1 backup is {PAYLOAD_LEN} bytes, not {}",
+                "a version {version} backup is {len} bytes, not {}",
                 payload.len()
             )));
         }
-        let network = match payload[132] {
+        let (sk, tail) = if version == 2 {
+            let sk: [u8; 32] = payload[132..164].try_into().expect("length checked");
+            (Some(sk), &payload[164..])
+        } else {
+            (None, &payload[132..])
+        };
+        let network = match tail[0] {
             0 => NetworkType::Main,
             1 => NetworkType::Test,
             2 => NetworkType::Regtest,
@@ -183,11 +214,18 @@ impl Backup {
             n: payload[3],
             share: payload[4..36].try_into().expect("length checked"),
             fvk,
+            sk,
             network,
-            birthday_height: u32::from_le_bytes(payload[133..].try_into().expect("length checked")),
+            birthday_height: u32::from_le_bytes(tail[1..5].try_into().expect("length checked")),
         };
         backup.check_shape()?;
         Ok(backup)
+    }
+
+    /// The escrow's ZIP 2005 `sk`, or `None` for an escrow from before ZIP 2005
+    /// key generation (not recoverable under the ZIP 2005 Recovery Protocol).
+    pub fn sk(&self) -> Option<EscrowSk> {
+        self.sk.map(EscrowSk::from_bytes)
     }
 
     /// The backup string (lowercase bech32m).
@@ -339,26 +377,38 @@ mod tests {
         Threshold,
     };
 
-    fn escrow() -> (
-        BTreeMap<crate::frost::Identifier, KeyPackage>,
-        PublicKeyPackage,
-        FullViewingKey,
-    ) {
-        let (keys, pubkeys) = dkg::run_local(Threshold::default(), &mut OsRng).unwrap();
-        let ak = dkg::group_key_bytes(&pubkeys).unwrap();
-        let fvk = address::escrow_fvk(&ak, &mut OsRng).unwrap();
-        (keys, pubkeys, fvk)
+    struct Escrow {
+        keys: BTreeMap<crate::frost::Identifier, KeyPackage>,
+        fvk: FullViewingKey,
+        sk: EscrowSk,
     }
 
-    fn backup_of(
-        slot: u16,
-        keys: &BTreeMap<crate::frost::Identifier, KeyPackage>,
-        fvk: &FullViewingKey,
-    ) -> Backup {
+    fn escrow() -> Escrow {
+        let (keys, pubkeys) = dkg::run_local(Threshold::default(), &mut OsRng).unwrap();
+        let ak = dkg::group_key_bytes(&pubkeys).unwrap();
+        let (fvk, sk) = address::escrow_fvk(&ak, &mut OsRng).unwrap();
+        Escrow { keys, fvk, sk }
+    }
+
+    fn backup_of(slot: u16, e: &Escrow) -> Backup {
         Backup::new(
-            &keys[&dkg::identifier(slot).unwrap()],
+            &e.keys[&dkg::identifier(slot).unwrap()],
             3,
-            fvk,
+            &e.fvk,
+            Some(&e.sk),
+            NetworkType::Test,
+            3_900_000,
+        )
+        .unwrap()
+    }
+
+    /// A version 1 backup, as made before ZIP 2005 key generation.
+    fn v1_backup_of(slot: u16, e: &Escrow) -> Backup {
+        Backup::new(
+            &e.keys[&dkg::identifier(slot).unwrap()],
+            3,
+            &e.fvk,
+            None,
             NetworkType::Test,
             3_900_000,
         )
@@ -400,10 +450,13 @@ mod tests {
 
     #[test]
     fn round_trips_and_keeps_the_escrow_address() {
-        let (keys, _, fvk) = escrow();
-        let b = backup_of(2, &keys, &fvk);
+        let e = escrow();
+        let (keys, fvk) = (&e.keys, &e.fvk);
+        let b = backup_of(2, &e);
         let text = b.encode().unwrap();
         assert!(text.starts_with("sfbackup1"));
+        assert_eq!(b.payload().len(), PAYLOAD_LEN_V2);
+        assert_eq!(b.payload()[0], 2);
         let back = Backup::decode(&text).unwrap();
         assert_eq!(*back.payload(), *b.payload());
         // Upper case is the same string.
@@ -413,8 +466,9 @@ mod tests {
         );
         assert_eq!(
             address::escrow_address(&back.full_viewing_key(), &TEST_NETWORK).unwrap(),
-            address::escrow_address(&fvk, &TEST_NETWORK).unwrap()
+            address::escrow_address(fvk, &TEST_NETWORK).unwrap()
         );
+        assert_eq!(*back.sk().unwrap().to_bytes(), *e.sk.to_bytes());
         assert_eq!(
             back.key_package().unwrap(),
             keys[&dkg::identifier(2).unwrap()]
@@ -426,20 +480,53 @@ mod tests {
     }
 
     #[test]
+    fn version_1_backups_still_decode_and_sign() {
+        let e = escrow();
+        let v1 = v1_backup_of(1, &e);
+        assert_eq!(v1.payload().len(), PAYLOAD_LEN_V1);
+        let back = Backup::decode(&v1.encode().unwrap()).unwrap();
+        assert!(back.sk().is_none());
+        assert_eq!(back.fvk, e.fvk.to_bytes());
+        // A version 1 and a version 2 backup of the same escrow sign together.
+        let pair = vec![back, backup_of(2, &e)];
+        drill_sign(&pair, &mut OsRng).unwrap();
+    }
+
+    #[test]
+    fn refuses_an_sk_that_does_not_give_the_viewing_key() {
+        let e = escrow();
+        let other = EscrowSk::random(&mut OsRng);
+        assert!(Backup::new(
+            &e.keys[&dkg::identifier(1).unwrap()],
+            3,
+            &e.fvk,
+            Some(&other),
+            NetworkType::Test,
+            0
+        )
+        .is_err());
+        // And in a string: change one byte of sk.
+        let mut p = backup_of(1, &e).payload().to_vec();
+        p[140] ^= 1;
+        assert!(Backup::from_payload(&p).is_err());
+    }
+
+    #[test]
     fn two_backups_sign_a_spend_without_the_coordinator() {
-        let (keys, _, fvk) = escrow();
+        let e = escrow();
+        let fvk = &e.fvk;
         let ak = fvk.to_bytes()[..32].try_into().unwrap();
         for pair in [[1, 2], [1, 3], [2, 3]] {
             // Only the strings survive: no coordinator database, no keystore.
             let strings: Vec<String> = pair
                 .iter()
-                .map(|s| backup_of(*s, &keys, &fvk).encode().unwrap())
+                .map(|s| backup_of(*s, &e).encode().unwrap())
                 .collect();
             let backups: Vec<Backup> = strings.iter().map(|s| Backup::decode(s).unwrap()).collect();
             let (restored, pubkeys) = recover_group(&backups).unwrap();
             assert_eq!(
                 address::escrow_address(&backups[0].full_viewing_key(), &TEST_NETWORK).unwrap(),
-                address::escrow_address(&fvk, &TEST_NETWORK).unwrap()
+                address::escrow_address(fvk, &TEST_NETWORK).unwrap()
             );
             let req = request();
             let sig = sign(&req, &restored, &pubkeys).unwrap();
@@ -450,10 +537,10 @@ mod tests {
 
     #[test]
     fn a_wrong_share_does_not_sign() {
-        let (keys, _, fvk) = escrow();
-        let mut tampered = backup_of(1, &keys, &fvk);
-        tampered.share = backup_of(3, &keys, &fvk).share;
-        let backups = vec![tampered, backup_of(2, &keys, &fvk)];
+        let e = escrow();
+        let mut tampered = backup_of(1, &e);
+        tampered.share = backup_of(3, &e).share;
+        let backups = vec![tampered, backup_of(2, &e)];
         let (restored, pubkeys) = recover_group(&backups).unwrap();
         assert!(sign(&request(), &restored, &pubkeys).is_err());
         assert!(drill_sign(&backups, &mut OsRng).is_err());
@@ -461,23 +548,24 @@ mod tests {
 
     #[test]
     fn refuses_mismatched_backups() {
-        let (keys, _, fvk) = escrow();
-        let (other_keys, _, other_fvk) = escrow();
-        let one = || backup_of(1, &keys, &fvk);
+        let e = escrow();
+        let other = escrow();
+        let one = || backup_of(1, &e);
         assert!(recover_group(&[one()]).is_err(), "one backup can't sign");
         assert!(
             recover_group(&[one(), one()]).is_err(),
             "same trustee twice"
         );
         assert!(
-            recover_group(&[one(), backup_of(2, &other_keys, &other_fvk)]).is_err(),
+            recover_group(&[one(), backup_of(2, &other)]).is_err(),
             "another escrow"
         );
         // A viewing key from another group is refused when backing up.
         assert!(Backup::new(
-            &keys[&dkg::identifier(1).unwrap()],
+            &e.keys[&dkg::identifier(1).unwrap()],
             3,
-            &other_fvk,
+            &other.fvk,
+            None,
             NetworkType::Test,
             0
         )
@@ -486,8 +574,8 @@ mod tests {
 
     #[test]
     fn rejects_malformed_strings() {
-        let (keys, _, fvk) = escrow();
-        let b = backup_of(1, &keys, &fvk);
+        let e = escrow();
+        let b = backup_of(1, &e);
         let good = b.encode().unwrap();
         let hrp = Hrp::parse(HRP).unwrap();
         let with = |edit: &dyn Fn(&mut Vec<u8>)| {
@@ -505,14 +593,15 @@ mod tests {
             // Another prefix (e.g. a zkfrost string).
             bech32::encode::<Bech32m>(Hrp::parse("zkfrost").unwrap(), b.payload().as_slice())
                 .unwrap(),
-            with(&|p| p[0] = 2),
-            with(&|p| p.truncate(PAYLOAD_LEN - 1)),
+            with(&|p| p[0] = 3),
+            with(&|p| p[0] = 1),
+            with(&|p| p.truncate(PAYLOAD_LEN_V2 - 1)),
             with(&|p| p.push(0)),
             with(&|p| p[1] = 0),
             with(&|p| p[1] = 4),
             with(&|p| p[2] = 1),
             with(&|p| p[2] = 4),
-            with(&|p| p[132] = 3),
+            with(&|p| p[164] = 3),
             with(&|p| p[36..68].copy_from_slice(&[0xff; 32])),
         ];
         for (i, s) in cases.iter().enumerate() {
@@ -525,14 +614,14 @@ mod tests {
 
     #[test]
     fn rejects_nonzero_padding() {
-        // 137 bytes are 1096 bits: 220 five-bit groups carry 4 spare bits,
+        // 169 bytes are 1352 bits: 271 five-bit groups carry 3 spare bits,
         // which must be zero. Set one and re-checksum: a second spelling.
         use bech32::{
             primitives::iter::{ByteIterExt, Fe32IterExt},
             Fe32,
         };
-        let (keys, _, fvk) = escrow();
-        let b = backup_of(1, &keys, &fvk);
+        let e = escrow();
+        let b = backup_of(1, &e);
         let mut fes: Vec<Fe32> = b.payload().iter().copied().bytes_to_fes().collect();
         let last = fes.len() - 1;
         fes[last] = Fe32::try_from(fes[last].to_u8() | 1).unwrap();

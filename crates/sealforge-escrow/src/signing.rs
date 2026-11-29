@@ -245,7 +245,7 @@ mod tests {
     fn group_key_derives_escrow_address_and_view_keys() {
         let (_, pubkeys) = dkg::run_local(Threshold::default(), &mut OsRng).unwrap();
         let ak = dkg::group_key_bytes(&pubkeys).unwrap();
-        let fvk = address::escrow_fvk(&ak, &mut OsRng).unwrap();
+        let (fvk, _) = address::escrow_fvk(&ak, &mut OsRng).unwrap();
         assert_eq!(
             &fvk.to_bytes()[..32],
             &ak,

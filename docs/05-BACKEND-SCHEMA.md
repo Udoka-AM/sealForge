@@ -88,7 +88,9 @@ Indexes: `UNIQUE (code)`, `(organiser_id)`, `(status)`, `(network, status)`.
 | `invite_code_hash` | `BYTEA` | ✓ | — | SHA-256 of the one-time invite |
 | `enc_pubkey` | `BYTEA` | | `NULL` | X25519 key registered at join. Round 2 packages are sealed to it |
 | `public_key_package` | `BYTEA` | | `NULL` | FROST public key package the trustee derived. All three must match |
-| `escrow_view_sealed` | `BYTEA` | | `NULL` | `nk ‖ rivk` of the escrow FVK, sealed to `enc_pubkey` by the coordinator when key generation completes. The trustee rebuilds the escrow UA from its own group key with it |
+| `sk_commitment` | `BYTEA` | | `NULL` | `H_commit(sk)` (32 bytes) of the escrow's ZIP 2005 `sk`, which the trustees agreed on from their contributions. All three must match. Reveals nothing about `sk` |
+| `escrow_view_parts_enc` | `BYTEA` | | `NULL` | `nk ‖ qk` from that `sk`, `pgp_sym_encrypt_bytea` with `SF_DATA_KEY`. The coordinator builds the escrow FVK from them once all three agree, then sets them to `NULL` |
+| `escrow_view_sealed` | `BYTEA` | | `NULL` | `nk ‖ rivk` of the escrow FVK, sealed to `enc_pubkey` by the coordinator when key generation completes, for the browser signer. The CLI trustee derives them from its own `sk` and checks they match |
 | `escrow_attestation` | `BYTEA` | | `NULL` | Ed25519 signature (by `pubkey`) over `sealforge-escrow-v1\n<code>\n<slot>\n<escrow UA>` |
 | `escrow_verified_at` | `TIMESTAMPTZ` | | `NULL` | Set by `POST /v1/auctions/{code}/dkg/verify-escrow`. An auction opens only when every trustee has one |
 | `joined_at` | `TIMESTAMPTZ` | | `NULL` | |

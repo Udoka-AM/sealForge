@@ -9,12 +9,7 @@ Precise questions where outside review would change the design. Each says what w
 
 ## Keys and custody
 
-1. **Who should sample `nk` and `rivk`?** Today the coordinator samples them with `OsRng` at DKG completion (`crates/sealforge-coordinator/src/routes/dkg.rs`, `sealforge_escrow::address::escrow_fvk`), so the coordinator always has full viewing power over every escrow. The options we see:
-   - (a) the organiser samples them;
-   - (b) the trustees derive them jointly during the DKG (for example from a value contributed by each trustee, so no single party knows them in advance);
-   - (c) keep the coordinator.
-
-   For a view-only escrow wallet that must build PCZTs, the coordinator needs the FVK anyway at spend time. Does (a) or (b) buy anything beyond hiding deposit-mode bids from the coordinator *before close*? Is there a construction you'd recommend, and does anything in the Orchard key-component requirements (`FullViewingKey::from_bytes` validity) make joint derivation awkward?
+1. **Who should sample `nk` and `rivk`?** Answered: the trustees derive them jointly. ZIP 2005 (Final) requires FROST participants to agree on `sk` and derive `nk`, `qsk`, `qk` and `rivk` from it, and sealForge does so with draft ZIP 312's contributory generation of `sk` ([3 Escrow key construction](/zcash-integration#escrow-key-construction), #108). The coordinator still receives `nk` and `qk`, since it builds the PCZTs and scans for bids. Open: the contributions travel sealed with X25519, so a party that recorded them and later has a quantum computer could learn `sk`; draft ZIP 312 lists quantum-resistant sealing of these payloads as an open issue too.
 2. **Trustee-side PCZT verification (D1).** Answered in part: trustees now receive the PCZT and run the shared frost-zec co-signer checks (spec § 6), and the shielded sighash is recomputed through pczt's Signer role in `pczt 0.10`. Open: the cheapest sound way for a trustee to tie each refund output to its bidder's memo without a full escrow sync ([5 Security](/security#trust-assumptions)).
 3. **Fixed α through the deprecated `frost_rerandomized::sign`.** Orchard fixes α in the PCZT, so we can't use the seed-derived randomizer API ([3 upstream risk](/zcash-integration#dependencies-and-upstream-risk)). Is signing with a fixed, coordinator-supplied α acceptable until the ZF RedPallas ciphersuite ships? Should we switch to `zakura-reddsa-frost`, or wait for upstream?
 

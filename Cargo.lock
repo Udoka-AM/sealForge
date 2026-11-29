@@ -3416,6 +3416,7 @@ dependencies = [
  "toml",
  "uuid",
  "zcash_protocol",
+ "zeroize",
 ]
 
 [[package]]

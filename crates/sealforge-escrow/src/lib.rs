@@ -65,4 +65,6 @@ pub enum EscrowError {
     BatchShape,
     #[error("backup: {0}")]
     Backup(String),
+    #[error("key generation: {0}")]
+    Dkg(String),
 }

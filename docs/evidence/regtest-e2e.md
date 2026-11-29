@@ -237,3 +237,18 @@ After moving from the pre-release pins to `zcash_primitives` 0.31.1, `zcash_clie
 | 5. Confirm | Mined 1 block | Tx `ec32bd28…fa8b` confirmed at **114**: version 6, expiry height 154 (the 40-block pre-NU7 default) |
 
 Wallet files from the pre-releases open without new migrations: 0.23.0 has the same migration set as 0.23.0-pre.2.
+
+## ZIP 2005 escrow keys (2026-11-30)
+
+After #108 (escrow keys from an `sk`, as ZIP 2005 requires), on a fresh chain (Zebra 7.0.0-rc.0 regtest, Ironwood active, Zaino 0.10.2), release builds:
+
+| Step | What happened | Result |
+|---|---|---|
+| 1. Escrow | `sealforge escrow local-dkg --network regtest`: a dealer draws `sk`, and `nk`, `qk` and `rivk` are derived from it | 2-of-3 FROST escrow; `escrow.sk` written next to the shares |
+| 2. Key check | An independent Python implementation (`hashlib` BLAKE2b, the `blake3` reference binding) recomputed `nk` and `rivk` from `escrow.sk` and `ak` | Both equal the bytes in `escrow.fvk` |
+| 3. Deposits | The dev wallet paid the escrow 0.5 and 0.3 ZEC with memos | Mined at 102 and 103 |
+| 4. Scan | `scan_escrow` created the view-only escrow wallet from the UFVK (birthday 100) and synced | Both payments and memos found, 0.8 ZEC |
+| 5. Spend | `escrow_spend`: 0.7 ZEC to the dev wallet, signed by trustees 1 and 3 | PCZT built and proved in 1.6 s, 2 FROST signatures, broadcast |
+| 6. Confirm | Mined 1 block | Tx `c3aaf98a…1bbf` confirmed at **104**: version 6, expiry height 144 |
+
+An escrow whose `rivk` comes from `qk` receives, scans and spends exactly as before: only the derivation of its viewing key changed. Key generation with the trustees (contributions in round 2, the coordinator's agreement check) is covered by `dkg_e2e` against a real coordinator and Postgres.

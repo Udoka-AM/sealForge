@@ -139,7 +139,8 @@ async fn closes_at_close_height_and_publishes_an_auditable_result(db: PgPool) {
 
     // Stand-in for the DKG (dkg_e2e covers it end to end): a real escrow with an encrypted UFVK.
     let (_, pubkeys) = dkg::run_local(Threshold::default(), &mut OsRng).unwrap();
-    let fvk = address::escrow_fvk(&dkg::group_key_bytes(&pubkeys).unwrap(), &mut OsRng).unwrap();
+    let (fvk, _) =
+        address::escrow_fvk(&dkg::group_key_bytes(&pubkeys).unwrap(), &mut OsRng).unwrap();
     let ua = address::escrow_address(&fvk, &TEST_NETWORK).unwrap();
     let (ufvk, expected_uivk) = address::escrow_view_keys(&fvk, &TEST_NETWORK).unwrap();
     sqlx::query("UPDATE auctions SET status = 'ready', escrow_ua = $1, escrow_ufvk_enc = pgp_sym_encrypt($2, $3) WHERE code = $4")

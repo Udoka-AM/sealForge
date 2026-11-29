@@ -23,7 +23,7 @@ use sealforge_escrow::{
         keys::{dkg as frost_dkg, KeyPackage, PublicKeyPackage},
         Identifier,
     },
-    Threshold,
+    zip2005, Threshold,
 };
 use sha2::{Digest, Sha256};
 
@@ -35,6 +35,13 @@ use crate::{
 const ROUND1_SECRET: &str = "round1.secret";
 const ROUND1_PACKAGE: &str = "round1.package";
 const ROUND2_SECRET: &str = "round2.secret";
+/// This trustee's contribution to the escrow's ZIP 2005 `sk`, drawn once and
+/// sent sealed to the other trustees in round 2.
+const SK_CONTRIBUTION: &str = "sk-contribution.secret";
+/// The escrow's ZIP 2005 `sk`, from all trustees' contributions. Secret: it
+/// gives `qsk`, which the ZIP 2005 Recovery Protocol needs. Kept as carefully
+/// as the key share, and in this trustee's backup.
+const ESCROW_SK: &str = "escrow-sk.secret";
 const ROUND2_OUT: &str = "round2.out.json";
 const KEY_PACKAGE: &str = "key-package.hex";
 const PUBLIC_KEY_PACKAGE: &str = "public-key-package.hex";
@@ -358,6 +365,17 @@ pub async fn dkg_step(
                 .ok_or_else(|| anyhow!("missing round 1 secret"))?,
         )?;
         let (secret2, outgoing) = dkg::round2(secret1, &round1)?;
+        if store.read(code, SK_CONTRIBUTION)?.is_none() {
+            store.write(
+                code,
+                SK_CONTRIBUTION,
+                zip2005::contribution(&mut OsRng).as_slice(),
+            )?;
+        }
+        let contribution: [u8; 32] = store
+            .read(code, SK_CONTRIBUTION)?
+            .and_then(|b| b.try_into().ok())
+            .ok_or_else(|| anyhow!("{SK_CONTRIBUTION} for {code} is malformed"))?;
         let mut out = Vec::new();
         for trustee in state.trustees.iter().filter(|t| t.slot != me) {
             let package = outgoing
@@ -367,8 +385,11 @@ pub async fn dkg_step(
                 hex::decode(trustee.enc_pubkey.as_deref().unwrap_or_default())?
                     .try_into()
                     .map_err(|_| anyhow!("trustee {} has no encryption key", trustee.slot))?;
+            // The FROST package and this trustee's contribution to sk, sealed
+            // together so only the recipient reads either.
+            let plaintext = zip2005::round2_plaintext(&contribution, &package.serialize()?);
             let sealed = crypto_box::PublicKey::from(enc_pubkey)
-                .seal(&mut crypto_box::aead::OsRng, &package.serialize()?)
+                .seal(&mut crypto_box::aead::OsRng, &plaintext)
                 .map_err(|_| anyhow!("sealing the round 2 package failed"))?;
             let signature = sign_dkg_package(&signing, code, 2, me, Some(trustee.slot), &sealed);
             out.push(Round2Out {
@@ -413,6 +434,14 @@ pub async fn dkg_step(
         }
         let enc = identity.enc_secret()?;
         let mut round2 = BTreeMap::new();
+        let mut contributions = BTreeMap::new();
+        contributions.insert(
+            me,
+            store
+                .read(code, SK_CONTRIBUTION)?
+                .and_then(|b| b.try_into().ok())
+                .ok_or_else(|| anyhow!("missing this trustee's contribution to sk"))?,
+        );
         for package in &state.round2_for_me {
             ensure!(
                 package.to_slot == Some(me),
@@ -425,17 +454,24 @@ pub async fn dkg_step(
                     package.from_slot
                 )
             })?;
+            let opened = zeroize::Zeroizing::new(opened);
+            let (contribution, frost_package) = zip2005::open_round2_plaintext(&opened)
+                .map_err(|e| anyhow!("trustee {}: {e}", package.from_slot))?;
+            contributions.insert(package.from_slot, *contribution);
             round2.insert(
                 dkg::identifier(package.from_slot)?,
-                frost_dkg::round2::Package::deserialize(&opened)?,
+                frost_dkg::round2::Package::deserialize(frost_package)?,
             );
         }
+        // ZIP 2005: the escrow's sk, from every trustee's contribution.
+        let sk = zip2005::EscrowSk::from_contributions(&contributions)?;
         let secret2 = frost_dkg::round2::SecretPackage::deserialize(
             &store
                 .read(code, ROUND2_SECRET)?
                 .ok_or_else(|| anyhow!("missing round 2 secret"))?,
         )?;
         let (key_package, pubkeys) = dkg::finish(&secret2, &round1, &round2)?;
+        store.write(code, ESCROW_SK, sk.to_bytes().as_slice())?;
         store.write(
             code,
             KEY_PACKAGE,
@@ -460,11 +496,14 @@ pub async fn dkg_step(
             escrow_ua: state.escrow_ua.clone(),
         });
     }
+    let sk = escrow_sk(store, code)?;
     let after: DkgState = client
         .post(
             &format!("{path}/complete"),
             &CompleteDkg {
                 public_key_package: hex::encode(&pubkeys),
+                sk_commitment: hex::encode(sk.commitment()),
+                view_parts: hex::encode(sk.view_parts().to_bytes()),
             },
         )
         .await?;
@@ -474,12 +513,14 @@ pub async fn dkg_step(
     })
 }
 
-/// Rebuild the escrow address from this trustee's own group key and the
-/// `nk ‖ rivk` the coordinator sealed to it, and attest to it only if it
-/// matches the address the coordinator shows. A coordinator showing the
-/// address of a wallet it controls alone fails here. Once it matches, the
-/// escrow's viewing key is kept (`escrow-view.json`, 0600) for backups and so
-/// two trustees can spend without the coordinator.
+/// Rebuild the escrow address from this trustee's own group key and its own
+/// copy of the escrow's ZIP 2005 `sk`, and attest to it only if it matches the
+/// address the coordinator shows. A coordinator showing the address of a
+/// wallet it controls alone, or one whose viewing key isn't derived from the
+/// trustees' `sk`, fails here. The `nk ‖ rivk` the coordinator sealed for the
+/// browser signer must give the same key. Once it matches, the escrow's
+/// viewing key is kept (`escrow-view.json`, 0600) for backups and so two
+/// trustees can spend without the coordinator.
 async fn verify_escrow(
     store: &Keystore,
     client: &Client,
@@ -494,10 +535,15 @@ async fn verify_escrow(
         .escrow_ua
         .as_deref()
         .ok_or_else(|| anyhow!("the coordinator shows no escrow address"))?;
+    let (_, pubkeys) = key_share(store, code)?;
+    let ak = dkg::group_key_bytes(&pubkeys)?;
+    let fvk = address::escrow_fvk_zip2005(&ak, &escrow_sk(store, code)?.view_parts())?;
+    // The browser signer uses the coordinator's sealed nk ‖ rivk: check it
+    // gives this same viewing key before attesting.
     let sealed = hex::decode(state.escrow_view_secret_for_me.as_deref().ok_or_else(|| {
         anyhow!(
-            "the coordinator sent no escrow view secret, so the escrow address can't be checked. \
-             Don't let auction {code} open; tell the organiser and the other trustees."
+            "the coordinator sent no escrow view secret for the browser signer. Don't let \
+             auction {code} open; tell the organiser and the other trustees."
         )
     })?)?;
     let view_secret: [u8; 64] = identity
@@ -506,9 +552,12 @@ async fn verify_escrow(
         .map_err(|_| anyhow!("could not open the escrow view secret"))?
         .try_into()
         .map_err(|_| anyhow!("the escrow view secret has the wrong length"))?;
-    let (_, pubkeys) = key_share(store, code)?;
-    let ak = dkg::group_key_bytes(&pubkeys)?;
-    let fvk = address::escrow_fvk_from_parts(&ak, &view_secret)?;
+    ensure!(
+        view_secret[..] == fvk.to_bytes()[32..],
+        "ESCROW KEY MISMATCH for auction {code}: the viewing key the coordinator sealed to you \
+         isn't the one from the trustees' sk. Don't let the auction open, and tell the organiser \
+         and the other trustees now."
+    );
     let network = [NetworkType::Main, NetworkType::Test, NetworkType::Regtest]
         .into_iter()
         .find(|n| address::escrow_address(&fvk, &EncodingParams(*n)).is_ok_and(|ua| ua == shown));
@@ -649,6 +698,21 @@ pub async fn check_public(
 }
 
 /// Load this trustee's FROST key share and the group's public key package.
+/// The escrow's ZIP 2005 `sk`, as this trustee derived it in key generation.
+fn escrow_sk(store: &Keystore, code: &str) -> anyhow::Result<zip2005::EscrowSk> {
+    let bytes: [u8; 32] = store
+        .read(code, ESCROW_SK)?
+        .ok_or_else(|| {
+            anyhow!(
+                "no escrow sk for {code} on this machine. Key generation for it ran with software \
+                 from before ZIP 2005 key generation; restart it with the current version."
+            )
+        })?
+        .try_into()
+        .map_err(|_| anyhow!("{ESCROW_SK} for {code} is malformed"))?;
+    Ok(zip2005::EscrowSk::from_bytes(bytes))
+}
+
 pub fn key_share(store: &Keystore, code: &str) -> anyhow::Result<(KeyPackage, PublicKeyPackage)> {
     let read = |name| -> anyhow::Result<Vec<u8>> {
         let bytes = store
@@ -969,10 +1033,17 @@ pub async fn backup(store: &Keystore, coordinator: &str, code: &str) -> anyhow::
     let fvk = orchard::keys::FullViewingKey::from_bytes(&fvk_bytes)
         .ok_or_else(|| anyhow!("{ESCROW_VIEW} for {code} holds no valid viewing key"))?;
     let n = u16::try_from(pubkeys.verifying_shares().len())?;
+    // Escrows from before ZIP 2005 key generation have no sk: their backups
+    // stay version 1.
+    let sk = store
+        .read(code, ESCROW_SK)?
+        .map(|_| escrow_sk(store, code))
+        .transpose()?;
     let backup = sealforge_escrow::backup::Backup::new(
         &key_package,
         n,
         &fvk,
+        sk.as_ref(),
         network_from_name(&saved.network)?,
         saved.birthday_height.unwrap_or(0),
     )?;
@@ -986,6 +1057,9 @@ pub struct BackupCheck {
     pub threshold: (u8, u8),
     pub escrow_ua: String,
     pub birthday_height: u32,
+    /// The backup holds the escrow's ZIP 2005 `sk` (version 2), so it is
+    /// recoverable under the ZIP 2005 Recovery Protocol.
+    pub recoverable: bool,
 }
 
 /// Check a backup string for `code` against this keystore: the same trustee,
@@ -1018,11 +1092,28 @@ pub fn check_backup(store: &Keystore, code: &str, text: &str) -> anyhow::Result<
         escrow_ua == attested,
         "this backup's viewing key gives {escrow_ua}, not the address you attested ({attested})"
     );
+    // An escrow made with ZIP 2005 key generation: the backup must carry the
+    // same sk this machine holds, or the escrow isn't recoverable from it.
+    if store.read(code, ESCROW_SK)?.is_some() {
+        let mine = escrow_sk(store, code)?;
+        let kept = backup.sk().ok_or_else(|| {
+            anyhow!(
+                "this backup has no escrow sk (version 1), but this escrow has one. Make a new \
+                 backup with `sealforge trustee backup`; without sk the escrow can't be recovered \
+                 under ZIP 2005."
+            )
+        })?;
+        ensure!(
+            *kept.to_bytes() == *mine.to_bytes(),
+            "this backup's escrow sk isn't the one this machine holds for {code}"
+        );
+    }
     Ok(BackupCheck {
         slot: backup.id as u16,
         threshold: (backup.t, backup.n),
         escrow_ua,
         birthday_height: backup.birthday_height,
+        recoverable: backup.sk().is_some(),
     })
 }
 

@@ -2,11 +2,15 @@
 //!
 //! The coordinator relays packages but never sees secrets: round 1 packages
 //! are signed by the sending trustee, and round 2 packages are also sealed to
-//! the recipient's X25519 key. When all three trustees report the same public
-//! key package, the coordinator derives the escrow address and viewing keys,
-//! and seals `nk ‖ rivk` to each trustee. Each trustee then rebuilds the
-//! address from its own copy of the group key and signs an attestation over it
-//! (`verify_escrow`); the auction can't open until all three have.
+//! the recipient's X25519 key. Round 2 also carries each trustee's
+//! contribution to the escrow's ZIP 2005 `sk`, so only the trustees learn it.
+//! Each trustee then reports its public key package, a commitment to `sk`,
+//! and `nk ‖ qk` from `sk`. When all three agree, the coordinator builds the
+//! escrow's viewing key and address from them (`rivk` follows from `qk`, as
+//! ZIP 2005 requires), and seals `nk ‖ rivk` to each trustee for the browser
+//! signer. Each trustee rebuilds the address from its own group key and `sk`
+//! and signs an attestation over it (`verify_escrow`); the auction can't open
+//! until all three have.
 
 use std::collections::BTreeSet;
 
@@ -14,7 +18,6 @@ use axum::{
     extract::{Path, State},
     Json,
 };
-use rand::rngs::OsRng;
 use sealforge_api::{
     auth::{
         valid_published_at, verify_dkg_package, verify_escrow_attestation, verify_trustee_cert,
@@ -24,7 +27,9 @@ use sealforge_api::{
         PostRound1, PostRound2, TrusteeIdentityCert, TrusteeJoined, VerifyEscrow,
     },
 };
-use sealforge_escrow::{address, dkg as frost_dkg, frost::keys::PublicKeyPackage, Threshold};
+use sealforge_escrow::{
+    address, dkg as frost_dkg, frost::keys::PublicKeyPackage, zip2005::ViewParts, Threshold,
+};
 use serde_json::json;
 use sqlx::FromRow;
 use uuid::Uuid;
@@ -478,6 +483,8 @@ pub async fn complete(
     require_dkg(&auction)?;
     let input: CompleteDkg = req.json()?;
     let reported = decode_payload(&input.public_key_package)?;
+    let sk_commitment: [u8; 32] = decode_hex(&input.sk_commitment, "sk_commitment")?;
+    let view_parts: [u8; 64] = decode_hex(&input.view_parts, "view_parts")?;
     PublicKeyPackage::deserialize(&reported)
         .map_err(|_| ApiError::BadRequest("invalid public key package".into()))?;
     let data_key = state
@@ -510,22 +517,46 @@ pub async fn complete(
         return self::state(State(state), Path(code), req).await;
     }
     sqlx::query(
-        "UPDATE trustees SET dkg_status = 'complete', public_key_package = $1 WHERE id = $2",
+        "UPDATE trustees SET dkg_status = 'complete', public_key_package = $1, sk_commitment = $2, \
+         escrow_view_parts_enc = pgp_sym_encrypt_bytea($3, $4) WHERE id = $5",
     )
     .bind(&reported)
+    .bind(&sk_commitment[..])
+    .bind(&view_parts[..])
+    .bind(&data_key)
     .bind(me.id)
     .execute(&mut *tx)
     .await?;
 
-    let packages: Vec<Option<Vec<u8>>> = sqlx::query_scalar(
-        "SELECT public_key_package FROM trustees WHERE auction_id = $1 FOR UPDATE",
+    #[derive(FromRow)]
+    struct Report {
+        public_key_package: Option<Vec<u8>>,
+        sk_commitment: Option<Vec<u8>>,
+        view_parts: Option<Vec<u8>>,
+    }
+    let reports: Vec<Report> = sqlx::query_as(
+        "SELECT public_key_package, sk_commitment, \
+         pgp_sym_decrypt_bytea(escrow_view_parts_enc, $2) AS view_parts \
+         FROM trustees WHERE auction_id = $1 FOR UPDATE",
     )
     .bind(auction.id)
+    .bind(&data_key)
     .fetch_all(&mut *tx)
     .await?;
-    if packages.iter().all(Option::is_some) {
-        let distinct: BTreeSet<&Vec<u8>> = packages.iter().flatten().collect();
-        if distinct.len() != 1 {
+    if reports.iter().all(|r| r.public_key_package.is_some()) {
+        // ZIP 2005: all participants must obtain the same ak, nk and rivk. The
+        // same group key, the same commitment to sk and the same nk and qk
+        // from every trustee show they do.
+        let distinct = |f: fn(&Report) -> &Option<Vec<u8>>| {
+            reports.iter().map(f).collect::<BTreeSet<_>>().len()
+        };
+        let agreed = distinct(|r| &r.public_key_package) == 1
+            && distinct(|r| &r.sk_commitment) == 1
+            && distinct(|r| &r.view_parts) == 1
+            && reports
+                .iter()
+                .all(|r| r.sk_commitment.is_some() && r.view_parts.is_some());
+        if !agreed {
             db::audit(
                 &mut *tx,
                 Some(auction.id),
@@ -538,13 +569,28 @@ pub async fn complete(
             tx.commit().await?;
             return Err(ApiError::conflict(
                 "dkg_mismatch",
-                "trustees derived different group keys; the DKG must be restarted",
+                "trustees derived different group keys or escrow keys; the DKG must be restarted",
             ));
         }
+        let view_parts: [u8; 64] = reports[0]
+            .view_parts
+            .as_deref()
+            .and_then(|b| b.try_into().ok())
+            .ok_or_else(|| {
+                ApiError::Internal(anyhow::anyhow!("view parts have the wrong length"))
+            })?;
         let pubkeys =
             PublicKeyPackage::deserialize(&reported).map_err(|e| ApiError::Internal(e.into()))?;
         let ak = frost_dkg::group_key_bytes(&pubkeys).map_err(|e| ApiError::Internal(e.into()))?;
-        let fvk = address::escrow_fvk(&ak, &mut OsRng).map_err(|e| ApiError::Internal(e.into()))?;
+        let fvk = address::escrow_fvk_zip2005(&ak, &ViewParts::from_bytes(&view_parts)).map_err(
+            |_| {
+                ApiError::conflict(
+                    "dkg_mismatch",
+                    "the trustees' escrow keys don't make a valid viewing key; the DKG must be \
+                     restarted",
+                )
+            },
+        )?;
         let params = validate::params_for(auction.network);
         let escrow_ua =
             address::escrow_address(&fvk, &params).map_err(|e| ApiError::Internal(e.into()))?;
@@ -563,9 +609,14 @@ pub async fn complete(
         .bind(state.chain_tip().map(|h| h as i32))
         .execute(&mut *tx)
         .await?;
-        // Seal nk || rivk to each trustee so it can rebuild the address from its
-        // own group key. Without this, only the coordinator could tell whether
-        // escrow_ua really belongs to the trustees' key.
+        // The encrypted UFVK now holds the same viewing power.
+        sqlx::query("UPDATE trustees SET escrow_view_parts_enc = NULL WHERE auction_id = $1")
+            .bind(auction.id)
+            .execute(&mut *tx)
+            .await?;
+        // Seal nk || rivk to each trustee for the browser signer, which checks
+        // that they give the address its trustee attested. The CLI derives them
+        // from its own sk.
         let view_secret = address::view_secret(&fvk);
         let recipients: Vec<(Uuid, Option<Vec<u8>>)> =
             sqlx::query_as("SELECT id, enc_pubkey FROM trustees WHERE auction_id = $1")
