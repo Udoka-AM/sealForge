@@ -81,7 +81,15 @@ Set both of these, or a lost server takes its backups with it:
 
 ## Public domain (Cloudflare Worker)
 
-`sealforge.auction` is served by the `sealforge-edge` Worker in [infra/edge](../infra/edge). It forwards every request to the site on `sealforge.udokaam.dev`, sends `www` to the bare domain, and keeps redirects on the public domain. The server itself is unchanged, so the public domain can move again without a redeploy. Nothing is logged in the Worker.
+`sealforge.auction` is served by the `sealforge-edge` Worker in [infra/edge](../infra/edge). It forwards every request to the tunnel hostname `origin.sealforge.auction`, sends `www` to the bare domain, and keeps redirects on the public domain. Nothing is logged in the Worker.
+
+The origin hostname has to be in the same Cloudflare zone as the Worker. When a Worker fetches a hostname in another zone, Cloudflare hides the visitor's address behind one fixed Worker address, so every visitor would share a single rate-limit budget. Within the zone the address passes through as on a direct visit. Moving the public domain to another zone means adding a tunnel hostname in that zone too:
+
+1. An ingress rule `origin.<zone>` → `http://web:3000` in `<SF_CLOUDFLARED_DIR>/config.yml` (see [infra/vps/cloudflared.example.yml](../infra/vps/cloudflared.example.yml)), then `docker restart sealforge-cloudflared-1`.
+2. A proxied DNS record in that zone: `CNAME origin` → `<tunnel id>.cfargotunnel.com`.
+3. `ORIGIN_HOST` in [infra/edge/wrangler.jsonc](../infra/edge/wrangler.jsonc), then the deploy below.
+
+To check, send about 40 write requests through the public domain from one address until they get `429`, and at the same time send one from a second address: it should still be accepted.
 
 ```bash
 cd infra/edge
