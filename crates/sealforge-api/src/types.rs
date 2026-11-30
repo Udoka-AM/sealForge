@@ -151,6 +151,11 @@ pub struct AuctionView {
     /// Where the fee is paid, when there is one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fee_ua: Option<String>,
+    /// While the auction is closed: when the coordinator publishes the result
+    /// itself if the organiser hasn't (RFC 3339), so refunds never wait on a
+    /// missing organiser.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub publish_by: Option<String>,
 }
 
 fn is_zero_u16(v: &u16) -> bool {

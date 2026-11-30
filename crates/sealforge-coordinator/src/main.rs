@@ -40,6 +40,9 @@ async fn main() -> anyhow::Result<()> {
                         sha2::Sha256::digest(t.as_bytes()).into()
                     },
                 ),
+                publish_deadline: Some(std::time::Duration::from_secs(
+                    u64::from(config.publish_deadline_hours) * 3600,
+                )),
             },
         );
     if let Some(height) = config.dev_chain_height {

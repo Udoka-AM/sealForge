@@ -51,4 +51,4 @@ Sources, in cell order:
 - A bidder MUST use a refund Unified Address with an Orchard receiver ([3 Zcash integration](/zcash-integration#no-transparent-or-sapling-hops)). A bidder SHOULD use a fresh address for each bid, because the address is readable by anyone with the UIVK after publish.
 - A bidder MUST keep the receipt (salt included). The salt is never sent to the server. Without it, a sealed-reveal bidder can't reveal, and the deposit is refunded as `not_revealed`.
 - Trustees MUST compare the DKG fingerprint out of band before the auction opens ([4 Architecture](/architecture#dkg-relay-security)).
-- The organiser MUST publish after close for refunds to start. Nothing publishes automatically (`POST /v1/auctions/{code}/publish`, organiser-signed).
+- The organiser SHOULD publish after close (`POST /v1/auctions/{code}/publish`, organiser-signed); refunds start once the result is published. If the organiser hasn't by the auction's `publish_by` deadline (`SF_PUBLISH_DEADLINE_HOURS` after close: 24 by default, 1 to 168), the coordinator MUST publish it, through the same code, audit-logged as a system action.

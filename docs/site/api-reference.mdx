@@ -21,7 +21,7 @@ Status: `Testnet`. Router: `crates/sealforge-coordinator/src/routes/mod.rs`. Req
 | `GET /v1/organisers/me` | organiser | → `OrganiserView` | |
 | `POST /v1/auctions` | organiser | `CreateAuction` → `CreatedAuction { auction, trustee_invites }` | Validation: `crates/sealforge-coordinator/src/validate.rs` |
 | `GET /v1/auctions` | public | → `[AuctionView]` | Public statuses only (`open` … `settled`) |
-| `GET /v1/auctions/{code}` | public | → `AuctionView` | `bid_count` is `null` below 5 bids (`MIN_PUBLIC_BID_COUNT`) so a count can't single out early bidders. Each `trustees[]` entry carries `pubkey` and `escrow_attestation` (hex), an Ed25519 signature over `sealforge-escrow-v1\n{code}\n{slot}\n{escrow_ua}` |
+| `GET /v1/auctions/{code}` | public | → `AuctionView` | `bid_count` is `null` below 5 bids (`MIN_PUBLIC_BID_COUNT`) so a count can't single out early bidders. While `closed`, `publish_by` (RFC 3339) says when the coordinator publishes the result if the organiser hasn't. Each `trustees[]` entry carries `pubkey` and `escrow_attestation` (hex), an Ed25519 signature over `sealforge-escrow-v1\n{code}\n{slot}\n{escrow_ua}` |
 | `PATCH /v1/auctions/{code}` | organiser | `UpdateAuction` → `AuctionView` | Only in `draft`, `dkg`, `ready` (`409 not_editable`) |
 | `DELETE /v1/auctions/{code}` | organiser | → 204 | `draft` only (`409 not_draft`) |
 | `POST /v1/auctions/{code}/open` | organiser | → `AuctionView` | `409 dkg_incomplete`; `422` if `close_height < tip + 144` |

@@ -454,13 +454,31 @@ pub async fn delete_draft(
 }
 
 /// `POST /v1/auctions/{code}/publish`: make the result public and reveal the
-/// escrow's incoming viewing key so anyone can recompute it (PRD AC6).
+/// escrow's incoming viewing key so anyone can recompute it (PRD AC6). If the
+/// organiser doesn't, the coordinator does at the auction's `publish_by`
+/// deadline (`closer::publish_overdue`).
 pub async fn publish(
     State(state): State<AppState>,
     Path(code): Path<String>,
     req: Signed,
 ) -> Result<Json<AuctionView>, ApiError> {
     let (organiser, row) = owned_auction(&state, &req, &code).await?;
+    publish_result(&state, &row, "organiser", Some(organiser)).await?;
+    let row = db::auction_by_code(&state.db, &code)
+        .await?
+        .ok_or(ApiError::NotFound)?;
+    Ok(Json(db::auction_view(&state.db, &row, true).await?))
+}
+
+/// Publish a closed auction's result: store the escrow's UIVK, move it to
+/// `published` and audit-log who did it (`organiser`, or `system` at the
+/// deadline). `409 status_changed` if it is no longer closed.
+pub(crate) async fn publish_result(
+    state: &AppState,
+    row: &AuctionRow,
+    actor_kind: &str,
+    actor_id: Option<Uuid>,
+) -> Result<(), ApiError> {
     if !can_transition(row.status, AuctionStatus::Published, Actor::Organiser) {
         return Err(invalid_transition(row.status, AuctionStatus::Published));
     }
@@ -504,15 +522,12 @@ pub async fn publish(
     db::audit(
         &mut *tx,
         Some(row.id),
-        "organiser",
-        Some(organiser),
+        actor_kind,
+        actor_id,
         "auction.transition",
         json!({ "from": row.status, "to": AuctionStatus::Published }),
     )
     .await?;
     tx.commit().await?;
-    let row = db::auction_by_code(&state.db, &code)
-        .await?
-        .ok_or(ApiError::NotFound)?;
-    Ok(Json(db::auction_view(&state.db, &row, true).await?))
+    Ok(())
 }

@@ -1,5 +1,5 @@
 mod admin;
-mod auctions;
+pub(crate) mod auctions;
 pub mod batches;
 mod dkg;
 mod organisers;

@@ -57,6 +57,8 @@ export interface AuctionView {
   fee_bps?: number;
   /** Where the fee is paid. */
   fee_ua?: string | null;
+  /** While closed: when the coordinator publishes the result itself if the organiser hasn't (RFC 3339). */
+  publish_by?: string | null;
 }
 
 export interface TrusteeInvite {
