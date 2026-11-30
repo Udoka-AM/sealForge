@@ -1,13 +1,13 @@
 //! The operator's admin endpoints, behind `SF_ADMIN_TOKEN` (a bearer token).
-//! Off when the token isn't set. Today there is one: setting an auction's
-//! protocol fee rate before it opens.
+//! Off when the token isn't set: setting an auction's protocol fee rate
+//! before it opens, and the emergency pause for escrow movements.
 
 use axum::{
     extract::{Path, State},
     http::{header::AUTHORIZATION, HeaderMap},
     Json,
 };
-use sealforge_api::types::AuctionView;
+use sealforge_api::types::{AuctionView, CoordinatorStatus};
 use sealforge_core::fee::{fee_rate_allowed, MAX_FEE_BPS, MIN_FEE_BPS};
 use serde::Deserialize;
 use serde_json::json;
@@ -31,6 +31,42 @@ fn require_admin(state: &AppState, headers: &HeaderMap) -> Result<(), ApiError> 
         return Err(ApiError::Unauthorized("admin token required".into()));
     }
     Ok(())
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SetPause {
+    pub paused: bool,
+    /// Shown publicly on `GET /v1/status`. Required when pausing.
+    #[serde(default)]
+    pub reason: String,
+}
+
+/// `POST /v1/admin/pause`: stop or resume escrow movements. While paused, no
+/// refund or payout is planned, built or broadcast; scanning goes on and
+/// funds stay in the escrows. Takes effect within a minute and survives
+/// restarts (`crate::pause`).
+pub async fn set_pause(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(input): Json<SetPause>,
+) -> Result<Json<CoordinatorStatus>, ApiError> {
+    require_admin(&state, &headers)?;
+    if input.paused && input.reason.trim().is_empty() {
+        return Err(ApiError::Validation(
+            "a reason is required to pause; it is shown publicly".into(),
+        ));
+    }
+    if input.reason.trim().chars().count() > crate::pause::MAX_REASON_CHARS {
+        return Err(ApiError::Validation(format!(
+            "the reason is at most {} characters",
+            crate::pause::MAX_REASON_CHARS
+        )));
+    }
+    crate::pause::set(&state.db, input.paused, &input.reason, "admin")
+        .await
+        .map_err(ApiError::Internal)?;
+    Ok(Json(super::coordinator_status(&state).await?))
 }
 
 #[derive(Debug, Deserialize)]

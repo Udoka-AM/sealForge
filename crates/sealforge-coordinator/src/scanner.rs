@@ -442,6 +442,12 @@ async fn process_batches(
         expire_batches(state, auction, wallet, scanned).await?;
     }
 
+    // Paused (crate::pause): confirm what is already on chain, but build,
+    // send and plan nothing more until the pause is lifted.
+    if crate::pause::is_paused(&state.db).await? {
+        return Ok(());
+    }
+
     // Catch up any batch whose signer set or signatures are complete.
     let waiting: Vec<Uuid> = sqlx::query_scalar(
         "SELECT id FROM tx_batches WHERE auction_id = $1 AND status = 'awaiting_signatures'",

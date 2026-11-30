@@ -14,12 +14,13 @@ use axum::{
 use serde_json::{json, Value};
 use tower_http::trace::TraceLayer;
 
-use crate::AppState;
+use crate::{error::ApiError, AppState};
 
 pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/healthz", get(healthz))
         .route("/v1/chain", get(chain))
+        .route("/v1/status", get(status))
         .route("/readyz", get(readyz))
         .route("/v1/organisers", post(organisers::register))
         .route("/v1/organisers/me", get(organisers::me))
@@ -53,6 +54,7 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/v1/auctions/{code}/publish", post(auctions::publish))
         .route("/v1/admin/auctions/{code}/fee", put(admin::set_fee))
+        .route("/v1/admin/pause", post(admin::set_pause))
         .route("/v1/auctions/{code}/result", get(results::result))
         .route("/v1/auctions/{code}/refunds", get(results::refund_progress))
         .route("/v1/auctions/{code}/batches", get(batches::list))
@@ -67,6 +69,24 @@ async fn chain(State(state): State<AppState>) -> Json<sealforge_api::types::Chai
     Json(sealforge_api::types::ChainView {
         tip: state.chain_tip(),
     })
+}
+
+/// Whether escrow movements are paused, and why (`crate::pause`).
+pub(crate) async fn coordinator_status(
+    state: &AppState,
+) -> Result<sealforge_api::types::CoordinatorStatus, ApiError> {
+    let (escrow_paused, pause_reason, changed_at) = crate::pause::status(&state.db).await?;
+    Ok(sealforge_api::types::CoordinatorStatus {
+        escrow_paused,
+        pause_reason,
+        changed_at: changed_at.to_rfc3339(),
+    })
+}
+
+async fn status(
+    State(state): State<AppState>,
+) -> Result<Json<sealforge_api::types::CoordinatorStatus>, ApiError> {
+    Ok(Json(coordinator_status(&state).await?))
 }
 
 async fn healthz() -> Json<Value> {
