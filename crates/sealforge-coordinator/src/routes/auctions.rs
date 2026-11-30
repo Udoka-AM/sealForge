@@ -95,6 +95,17 @@ pub async fn create(
 ) -> Result<(StatusCode, Json<CreatedAuction>), ApiError> {
     let organiser = organiser_id(&state.db, &req.pubkey).await?;
     let input: CreateAuction = req.json()?;
+    // An escrow on another network would never be scanned, so bids sent to
+    // it would wait for a manual sweep. Refuse it outright.
+    if let Some(network) = state.settings.network {
+        if input.network != network {
+            return Err(ApiError::Validation(format!(
+                "this coordinator runs on {}; it can't run a {} auction",
+                validate::network_name(network),
+                validate::network_name(input.network)
+            )));
+        }
+    }
     validate::create_auction(&input)?;
     // The operator's fee, fixed for this auction from now on (issue #74).
     let (fee_bps, fee_ua) = match (state.settings.fee_bps, state.settings.fee_ua.as_deref()) {

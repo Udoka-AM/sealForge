@@ -26,6 +26,26 @@ async fn main() -> anyhow::Result<()> {
         .await
         .context("running migrations")?;
 
+    // SF_NETWORK is one of these three (the config parser refuses others).
+    let network = match config.network.as_str() {
+        "mainnet" => Network::Mainnet,
+        "regtest" => Network::Regtest,
+        _ => Network::Testnet,
+    };
+    if network == Network::Mainnet {
+        anyhow::ensure!(
+            config.data_key.as_deref().is_some_and(|k| !k.is_empty()),
+            "SF_DATA_KEY is required on mainnet: escrows can't be created without it"
+        );
+        anyhow::ensure!(
+            config.admin_token.as_deref().is_some_and(|t| !t.is_empty()),
+            "SF_ADMIN_TOKEN is required on mainnet, so the operator can pause escrow movements"
+        );
+        anyhow::ensure!(
+            config.dev_chain_height.is_none(),
+            "SF_DEV_CHAIN_HEIGHT is not allowed on mainnet"
+        );
+    }
     let state =
         AppState::new(
             db,
@@ -40,6 +60,7 @@ async fn main() -> anyhow::Result<()> {
                         sha2::Sha256::digest(t.as_bytes()).into()
                     },
                 ),
+                network: Some(network),
             },
         );
     if let Some(height) = config.dev_chain_height {
@@ -52,11 +73,6 @@ async fn main() -> anyhow::Result<()> {
 
     tokio::spawn(auth::purge_nonces(state.db.clone()));
     tokio::spawn(closer::run(state.clone()));
-    let network = match config.network.as_str() {
-        "mainnet" => Network::Mainnet,
-        "regtest" => Network::Regtest,
-        _ => Network::Testnet,
-    };
     // The scanner keeps the chain tip and every live escrow current. With
     // SF_DEV_CHAIN_HEIGHT set (no node available), it stays off.
     if config.dev_chain_height.is_none() {

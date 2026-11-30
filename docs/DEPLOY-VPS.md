@@ -79,6 +79,21 @@ Set both of these, or a lost server takes its backups with it:
 - `BACKUP_REMOTE`: an rsync target on another machine.
 - `AGE_RECIPIENT`: an age public key. Keep the private key offline, like `SF_DATA_KEY`.
 
+## A mainnet stack
+
+A mainnet deployment runs as a second, separate stack from the same compose file, so testnet keeps running beside it. It shares nothing with the testnet stack: its own database, data key, wallet directory, admin token and tunnel.
+
+| Setting | Where | Mainnet value |
+|---|---|---|
+| `SF_STACK_NAME` | the stack's `.env` | `sealforge-mainnet` (Docker project name; keeps containers and volumes apart) |
+| `SF_IMAGE_TAG` | the stack's `.env` | `mainnet` (the web image bakes in the network and lightwallet host at build time) |
+| `SF_PG_PORT` | the stack's `.env` | `5433` (loopback port for the stack's nightly backup) |
+| `SF_NETWORK` | the stack's `.env` and `coordinator.env` | `mainnet` in both |
+| `SF_LWD_UPSTREAM`, `SF_LWD_HOST` | the stack's `.env` | a mainnet lightwallet server for Envoy to forward to, and the public gRPC-web hostname |
+| `SF_COORDINATOR_ENV`, `SF_WALLET_HOST_DIR`, `SF_CLOUDFLARED_DIR` | the stack's `.env` | the stack's own files: a new `SF_DATA_KEY`, a new `SF_ADMIN_TOKEN`, its own wallet directory and tunnel credentials |
+
+The coordinator refuses to start on mainnet without `SF_DATA_KEY` and `SF_ADMIN_TOKEN` (the admin endpoints include the emergency pause), and refuses the test-network shortcuts (`SF_MIN_WINDOW_BLOCKS`, `SF_MAX_NOTES_PER_TX`, `SF_REFUND_DELAY_SECS`, `SF_DEV_CHAIN_HEIGHT`). Each coordinator only creates auctions for its own network. Every stack's `.env` must set `SF_NETWORK`: the web image has no default network, so a stack without it doesn't build.
+
 ## Public domain (Cloudflare Worker)
 
 `sealforge.auction` is served by the `sealforge-edge` Worker in [infra/edge](../infra/edge). It forwards every request to the tunnel hostname `origin.sealforge.auction`, sends `www` to the bare domain, and keeps redirects on the public domain. Nothing is logged in the Worker.
