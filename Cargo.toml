@@ -16,7 +16,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0-rc.1"
 edition = "2021"
 # The toolchain CI builds and tests with (rust-toolchain.toml). Dependencies
 # alone need 1.94 or later.
