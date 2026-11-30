@@ -368,8 +368,21 @@ pub async fn open(
             ));
         }
     }
-    // The fee buffer is optional (PRD Q8): fees come out of the escrow and the payout
-    // sweep absorbs them. It only matters for an auction that may end with no winners.
+    // Refunds reserve nothing for network fees: they come from the winners'
+    // payments and the organiser's fee buffer. An auction may end with no
+    // winners, so it opens only once the buffer is on chain (F19).
+    let min_buffer = state.settings.min_fee_buffer_zat;
+    if (row.fee_buffer_zat.max(0) as u64) < min_buffer {
+        return Err(ApiError::conflict(
+            "fee_buffer_required",
+            format!(
+                "send a fee buffer of at least {} zat to the escrow with memo SF1FEE:{} \
+                 (`sealforge auction fund-fees {}`) before opening; {} zat has arrived. It pays \
+                 the refunds' network fees if nobody wins, and what's unused returns with the payout",
+                min_buffer, row.code, row.code, row.fee_buffer_zat
+            ),
+        ));
+    }
     let tip = state
         .chain_tip()
         .ok_or_else(|| ApiError::Unavailable("chain height unknown; is the node synced?".into()))?;
@@ -404,6 +417,17 @@ pub async fn cancel(
     req: Signed,
 ) -> Result<Json<AuctionView>, ApiError> {
     let (organiser, row) = owned_auction(&state, &req, &code).await?;
+    // A fee buffer is already in the escrow, and a cancelled escrow isn't
+    // watched, so cancelling would strand it. Opening and letting the auction
+    // close unsold returns it with the payout.
+    if row.status == AuctionStatus::Ready && row.fee_buffer_zat > 0 {
+        return Err(ApiError::conflict(
+            "fee_buffer_received",
+            "the fee buffer is already in the escrow, and a cancelled escrow isn't watched, so \
+             cancelling would strand it. Open the auction instead: if nobody bids, it closes \
+             unsold and the buffer returns with the payout",
+        ));
+    }
     if row.status == AuctionStatus::Open {
         return Err(ApiError::conflict(
             "already_open",

@@ -71,9 +71,10 @@ enum AuctionCommand {
     /// for refunds and the payout). Whatever fees don't use comes back with the payout.
     FundFees {
         code: String,
-        /// Amount in zatoshi (default 0.001 ZEC, enough for about 20 escrow transactions).
-        #[arg(long, default_value_t = 100_000)]
-        zat: u64,
+        /// Amount in zatoshi. Default: what the coordinator still needs before
+        /// the auction may open, or 0.001 ZEC once it's open.
+        #[arg(long)]
+        zat: Option<u64>,
     },
 }
 
@@ -522,18 +523,33 @@ async fn auction(store: &Keystore, url: &str, cmd: AuctionCommand) -> anyhow::Re
             print_json(&organiser::auction_cancel(store, url, &code).await?)
         }
         AuctionCommand::FundFees { code, zat } => {
+            use sealforge_api::types::AuctionStatus;
             let view = organiser::auction_show(store, url, &code).await?;
-            // Before opening, the auction can still be cancelled, and a cancelled
-            // escrow isn't scanned: a buffer sent then would be stranded (#40).
+            // Ready (before opening, which needs the buffer), open or closed.
+            // Once a buffer has arrived, a ready auction can't be cancelled, so
+            // the buffer is never stranded in an unwatched escrow (#40, F19).
             anyhow::ensure!(
                 matches!(
                     view.status,
-                    sealforge_api::types::AuctionStatus::Open
-                        | sealforge_api::types::AuctionStatus::Closed
+                    AuctionStatus::Ready | AuctionStatus::Open | AuctionStatus::Closed
                 ),
-                "fund the fee buffer once {code} is open (it is {:?})",
+                "fund the fee buffer once {code}'s escrow is ready (it is {:?})",
                 view.status
             );
+            let zat = match zat {
+                Some(zat) => zat,
+                None => {
+                    let status: sealforge_api::types::CoordinatorStatus =
+                        sealforge_cli::client::Client::new(url, None)
+                            .get("/v1/status")
+                            .await?;
+                    let have = view.owner.as_ref().map_or(0, |o| o.fee_buffer_zat);
+                    match status.min_fee_buffer_zat.saturating_sub(have) {
+                        0 => 100_000,
+                        missing => missing,
+                    }
+                }
+            };
             let escrow = view
                 .escrow_ua
                 .ok_or_else(|| anyhow::anyhow!("{code} has no escrow yet: finish the DKG first"))?;

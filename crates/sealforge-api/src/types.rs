@@ -503,6 +503,9 @@ pub struct CoordinatorStatus {
     pub pause_reason: Option<String>,
     /// When the pause was last turned on or off (RFC 3339).
     pub changed_at: String,
+    /// The fee buffer an auction needs before it may open (0: optional).
+    #[serde(default)]
+    pub min_fee_buffer_zat: u64,
 }
 
 /// Round 1: one FROST signing commitment per spend, in `spends` order.

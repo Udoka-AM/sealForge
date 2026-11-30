@@ -46,6 +46,19 @@ async fn main() -> anyhow::Result<()> {
             "SF_DEV_CHAIN_HEIGHT is not allowed on mainnet"
         );
     }
+    let min_fee_buffer_zat = config
+        .min_fee_buffer_zat
+        .unwrap_or(if network == Network::Mainnet {
+            sealforge_coordinator::DEFAULT_MAINNET_FEE_BUFFER_ZAT
+        } else {
+            0
+        });
+    anyhow::ensure!(
+        network != Network::Mainnet
+            || min_fee_buffer_zat >= sealforge_coordinator::MIN_MAINNET_FEE_BUFFER_ZAT,
+        "SF_MIN_FEE_BUFFER_ZAT must be at least {} zat on mainnet",
+        sealforge_coordinator::MIN_MAINNET_FEE_BUFFER_ZAT
+    );
     let state =
         AppState::new(
             db,
@@ -61,6 +74,7 @@ async fn main() -> anyhow::Result<()> {
                     },
                 ),
                 network: Some(network),
+                min_fee_buffer_zat,
                 publish_deadline: Some(std::time::Duration::from_secs(
                     u64::from(config.publish_deadline_hours) * 3600,
                 )),
