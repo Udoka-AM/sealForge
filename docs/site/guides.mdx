@@ -15,7 +15,7 @@ Status: `Testnet` (CLI and `/console`).
 3. `sealforge auction new <file>` prints three one-time trustee invites. Send each over a private channel.
 4. After the trustees finish the DKG, `sealforge auction open <CODE>`. The close height must be at least the tip + 144 ([2.2 Lifecycle](/protocol/lifecycle#height-rules)).
 5. Optional, once open: `sealforge auction fund-fees <CODE>` prints a ZIP 321 request for a fee buffer (`SF1FEE`). Useful if the auction may end with no winners. An open auction can't be cancelled, so the buffer always comes back with the payout.
-6. After close, **you must publish**: `sealforge auction publish <CODE>`. Refunds don't start until you do.
+6. After close, **publish**: `sealforge auction publish <CODE>`. Refunds start when you do. If you don't, the coordinator publishes the result itself at the deadline shown in your console (24 hours after close by default), so bidders never wait on you.
 7. The payout (proceeds plus unspent fee buffer plus refund dust, minus network fees and any protocol fee) goes to your payout UA after the last refund confirms. If the coordinator charges a protocol fee, the auction page shows the rate when the auction is created, and the fee is one extra output of the first payout.
 
 Choosing a mode: deposit mode is simpler for bidders (one payment) but the coordinator sees amounts. Sealed-reveal hides prices from the coordinator until the reveal window, at the cost of a second payment per bidder and a longer auction ([2.1 Roles](/protocol/roles)).

@@ -321,6 +321,26 @@ async fn closes_at_close_height_and_publishes_an_auditable_result(db: PgPool) {
         .0,
         StatusCode::NOT_FOUND
     );
+    // If the organiser doesn't publish, the coordinator does 24 hours after
+    // close (#116). Not due yet, so nothing happens.
+    let (_, view) = call(
+        &app,
+        Some(&org),
+        Method::GET,
+        &format!("/v1/auctions/{code}"),
+        None,
+    )
+    .await;
+    let by = chrono::DateTime::parse_from_rfc3339(view["publish_by"].as_str().unwrap())
+        .unwrap()
+        .with_timezone(&chrono::Utc);
+    let ahead = by - chrono::Utc::now();
+    assert!(
+        ahead > chrono::Duration::hours(23) && ahead <= chrono::Duration::hours(24),
+        "{ahead}"
+    );
+    assert!(closer::publish_overdue(&state).await.unwrap().is_empty());
+
     let (status, body) = call(
         &app,
         Some(&org),
@@ -565,4 +585,109 @@ async fn closes_at_close_height_and_publishes_an_auditable_result(db: PgPool) {
     .await
     .unwrap();
     assert_eq!(late_total, 25_000_000);
+}
+
+/// #116: a result the organiser never publishes is published by the
+/// coordinator once its deadline passes, the same way and audit-logged as a
+/// system action, so refunds don't wait on a missing organiser.
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_unpublished_result_is_published_at_the_deadline(db: PgPool) {
+    let state = AppState::new(
+        db.clone(),
+        Settings {
+            invite_codes: vec!["inv".into()],
+            data_key: Some(DATA_KEY.into()),
+            ..Default::default()
+        },
+    );
+    let app = routes::router(state.clone());
+    let org = SigningKey::from_bytes(&[1; 32]);
+    call(
+        &app,
+        Some(&org),
+        Method::POST,
+        "/v1/organisers",
+        Some(json!({ "display_name": "Org", "invite_code": "inv" })),
+    )
+    .await;
+    let mut codes = Vec::new();
+    for _ in 0..2 {
+        let (status, created) = call(
+            &app,
+            Some(&org),
+            Method::POST,
+            "/v1/auctions",
+            Some(json!({
+                "title": "Lot", "network": "testnet", "mode": "uniform_price", "quantity": 1,
+                "reserve_zat": 1_000_000, "close_height": CLOSE, "payout_ua": PAYOUT_UA,
+                "trustees": [{ "slot": 1, "label": "A" }, { "slot": 2, "label": "B" }, { "slot": 3, "label": "C" }]
+            })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED, "{created}");
+        codes.push(created["auction"]["code"].as_str().unwrap().to_owned());
+    }
+    // Two closed auctions with real escrows: one past its deadline, one not.
+    let mut uivks = Vec::new();
+    for (code, overdue) in codes.iter().zip([true, false]) {
+        let (_, pubkeys) = dkg::run_local(Threshold::default(), &mut OsRng).unwrap();
+        let (fvk, _) =
+            address::escrow_fvk(&dkg::group_key_bytes(&pubkeys).unwrap(), &mut OsRng).unwrap();
+        let (ufvk, uivk) = address::escrow_view_keys(&fvk, &TEST_NETWORK).unwrap();
+        uivks.push(uivk);
+        sqlx::query(
+            "UPDATE auctions SET status = 'closed', escrow_ufvk_enc = pgp_sym_encrypt($1, $2), \
+             publish_by = now() + CASE WHEN $3 THEN interval '-1 second' ELSE interval '1 hour' END \
+             WHERE code = $4",
+        )
+        .bind(&ufvk)
+        .bind(DATA_KEY)
+        .bind(overdue)
+        .bind(code)
+        .execute(&db)
+        .await
+        .unwrap();
+    }
+
+    assert_eq!(
+        closer::publish_overdue(&state).await.unwrap(),
+        vec![codes[0].clone()]
+    );
+    let rows: Vec<(String, Option<String>)> = sqlx::query_as(
+        "SELECT status::text, escrow_ivk FROM auctions WHERE code = ANY($1) ORDER BY array_position($1, code)",
+    )
+    .bind(&codes)
+    .fetch_all(&db)
+    .await
+    .unwrap();
+    assert_eq!(
+        rows,
+        vec![
+            ("published".into(), Some(uivks[0].clone())),
+            ("closed".into(), None)
+        ]
+    );
+    let actor: String = sqlx::query_scalar(
+        "SELECT l.actor_kind FROM audit_log l JOIN auctions a ON a.id = l.auction_id \
+         WHERE a.code = $1 AND l.action = 'auction.transition' AND l.detail->>'to' = 'published'",
+    )
+    .bind(&codes[0])
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    assert_eq!(actor, "system");
+    // Running again changes nothing, and the organiser can't publish it twice.
+    assert!(closer::publish_overdue(&state).await.unwrap().is_empty());
+    assert_eq!(
+        call(
+            &app,
+            Some(&org),
+            Method::POST,
+            &format!("/v1/auctions/{}/publish", codes[0]),
+            None
+        )
+        .await
+        .0,
+        StatusCode::CONFLICT
+    );
 }

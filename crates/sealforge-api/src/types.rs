@@ -58,7 +58,7 @@ pub struct CreateAuction {
     pub quantity: u32,
     pub reserve_zat: u64,
     pub close_height: u32,
-    /// Commit-reveal only: last block for reveals (at least 144 after the close).
+    /// Commit-reveal only: last block for reveals (at least 432 after the close).
     #[serde(default)]
     pub reveal_close_height: Option<u32>,
     pub payout_ua: String,
@@ -151,6 +151,11 @@ pub struct AuctionView {
     /// Where the fee is paid, when there is one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fee_ua: Option<String>,
+    /// While the auction is closed: when the coordinator publishes the result
+    /// itself if the organiser hasn't (RFC 3339), so refunds never wait on a
+    /// missing organiser.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub publish_by: Option<String>,
 }
 
 fn is_zero_u16(v: &u16) -> bool {

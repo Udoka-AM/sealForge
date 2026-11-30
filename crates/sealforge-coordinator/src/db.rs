@@ -31,6 +31,8 @@ pub struct AuctionRow {
     pub status: AuctionStatus,
     pub fee_bps: i16,
     pub fee_ua: Option<String>,
+    /// While closed: when the coordinator publishes the result itself (#116).
+    pub publish_by: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 /// Column list for `AuctionRow`, spliced in at compile time so queries stay static strings.
@@ -38,7 +40,7 @@ macro_rules! auction_columns {
     () => {
         "id, code, organiser_id, title, description, lot_image_url, network, mode, \
      bid_mode, quantity, reserve_zat, open_height, close_height, reveal_close_height, escrow_ua, payout_ua, \
-     fee_buffer_zat, status, fee_bps, fee_ua"
+     fee_buffer_zat, status, fee_bps, fee_ua, publish_by"
     };
 }
 
@@ -108,6 +110,17 @@ pub async fn auctions_where_status(
     .await?)
 }
 
+/// Closed auctions past their publication deadline (`publish_by`), oldest first.
+pub async fn auctions_publish_overdue(db: &PgPool) -> Result<Vec<AuctionRow>, ApiError> {
+    Ok(sqlx::query_as(concat!(
+        "SELECT ",
+        auction_columns!(),
+        " FROM auctions WHERE status = 'closed' AND publish_by <= now() ORDER BY publish_by"
+    ))
+    .fetch_all(db)
+    .await?)
+}
+
 pub async fn auctions_for_organiser(
     db: &PgPool,
     organiser_id: Uuid,
@@ -166,6 +179,9 @@ pub async fn auction_view(
         bid_count: (owner || bids >= sealforge_api::types::MIN_PUBLIC_BID_COUNT).then_some(bids),
         fee_bps: row.fee_bps.max(0) as u16,
         fee_ua: (row.fee_bps > 0).then(|| row.fee_ua.clone()).flatten(),
+        publish_by: (row.status == AuctionStatus::Closed)
+            .then(|| row.publish_by.map(|t| t.to_rfc3339()))
+            .flatten(),
         owner: owner.then(|| OwnerFields {
             payout_ua: row.payout_ua.clone(),
             fee_buffer_zat: row.fee_buffer_zat as u64,

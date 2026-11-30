@@ -8,11 +8,11 @@ export const dynamic = "force-dynamic";
  * Nothing about any wallet is sent here; this only reads the server's config.
  */
 export function GET() {
-  const network = process.env.NEXT_PUBLIC_DEFAULT_NETWORK ?? process.env.SF_NETWORK ?? "mainnet";
+  // No guess: a deployment that doesn't say which network it serves gets no
+  // wallet, rather than a wallet on the wrong chain.
+  const configured = process.env.NEXT_PUBLIC_DEFAULT_NETWORK ?? process.env.SF_NETWORK ?? "";
+  const network = ["mainnet", "testnet", "regtest"].includes(configured) ? configured : null;
   const grpcWeb =
     process.env.LIGHTWALLETD_GRPCWEB ?? process.env.NEXT_PUBLIC_LIGHTWALLETD_GRPCWEB ?? null;
-  return NextResponse.json(
-    { network: ["mainnet", "testnet", "regtest"].includes(network) ? network : "mainnet", grpcWeb },
-    { headers: { "cache-control": "no-store" } },
-  );
+  return NextResponse.json({ network, grpcWeb }, { headers: { "cache-control": "no-store" } });
 }

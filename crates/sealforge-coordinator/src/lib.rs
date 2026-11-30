@@ -47,6 +47,23 @@ pub struct Settings {
     /// admin endpoints off. Only the digest is kept, and compared, so the
     /// comparison's timing says nothing about the token.
     pub admin_token_sha256: Option<[u8; 32]>,
+    /// The chain this coordinator scans (`SF_NETWORK`). Auctions for any
+    /// other network are refused: their escrows would never be scanned.
+    /// `None` (tests) accepts any network.
+    pub network: Option<sealforge_api::types::Network>,
+    /// How long after close the coordinator publishes a result the organiser
+    /// hasn't (`SF_PUBLISH_DEADLINE_HOURS`). `None` means
+    /// [`DEFAULT_PUBLISH_DEADLINE`].
+    pub publish_deadline: Option<std::time::Duration>,
+}
+
+/// The publication deadline when none is configured: 24 hours after close.
+pub const DEFAULT_PUBLISH_DEADLINE: std::time::Duration = std::time::Duration::from_secs(24 * 3600);
+
+impl Settings {
+    pub fn publish_deadline(&self) -> std::time::Duration {
+        self.publish_deadline.unwrap_or(DEFAULT_PUBLISH_DEADLINE)
+    }
 }
 
 impl AppState {

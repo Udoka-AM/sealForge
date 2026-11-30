@@ -11,7 +11,7 @@ import { ApiError, api } from "@/lib/sfsig";
 import type { AuctionMode, ChainView, CreateAuction, CreatedAuction, Network } from "@/lib/types";
 import { useSigner } from "./use-signer";
 
-/** Blocks per hour on each network (75 s blocks; testnet 25 s since NU7). */
+/** Blocks per hour (25 s blocks on mainnet and testnet since NU7). */
 const blocksPerHour = (network: Network) => Math.round(3600 / blockSeconds(network));
 /** The coordinator refuses to open with fewer blocks left than this (MIN_OPEN_BLOCKS). */
 /** Mainnet keeps 3-hour minimum windows; test networks let the coordinator decide. */

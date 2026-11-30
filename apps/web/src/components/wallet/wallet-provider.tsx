@@ -75,8 +75,15 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     (async () => {
       try {
         const res = await fetch("/api/wallet/config", { cache: "no-store" });
-        const config = (await res.json()) as { network: Network; grpcWeb: string | null };
+        const config = (await res.json()) as { network: Network | null; grpcWeb: string | null };
         if (cancelled) return;
+        if (!config.network) {
+          setUnavailableReason(
+            "This site doesn't say which network it serves, so the wallet is off.",
+          );
+          setStatus("unavailable");
+          return;
+        }
         setNetwork(config.network);
         if (!config.grpcWeb) {
           setUnavailableReason(

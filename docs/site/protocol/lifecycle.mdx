@@ -45,7 +45,7 @@ stateDiagram-v2
 
 | Rule | Value | Where |
 |---|---|---|
-| Minimum bidding window | `close_height − tip ≥ 144` blocks at open. About 1 h at 25 s blocks, 3 h at 75 s | `validate.rs` `MIN_OPEN_BLOCKS`. Test networks MAY lower it with `SF_MIN_WINDOW_BLOCKS`; refused on mainnet (`config.rs`) |
+| Minimum bidding window | `close_height − tip ≥ 432` blocks at open: 3 hours at the 25 s blocks mainnet and testnet use since NU7. The same minimum applies to a reveal window | `validate.rs` `MIN_OPEN_BLOCKS`. Test networks MAY lower it with `SF_MIN_WINDOW_BLOCKS`; refused on mainnet (`config.rs`) |
 | Bids count | `open_height ≤ h ≤ close_height` | `sealforge_core::selection::classify` ([2.5](/protocol/selection)) |
 | Reveal window (sealed-reveal) | `close_height < h ≤ reveal_close_height`, and `reveal_close_height ≥ close_height + 144` at creation | `selection::classify_commit_reveal`; `validate.rs` `reveal_window` |
 | Close confirmations | Close runs only once the scanner has processed `scan_to + 10` | `closer.rs` `CLOSE_CONFIRMATIONS` |

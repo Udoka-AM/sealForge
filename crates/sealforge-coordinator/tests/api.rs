@@ -687,6 +687,43 @@ async fn admin_pauses_and_resumes_escrow_movements_publicly(db: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
+async fn a_coordinator_only_creates_auctions_for_its_own_network(db: PgPool) {
+    let state = AppState::new(
+        db,
+        Settings {
+            invite_codes: vec![INVITE.into()],
+            data_key: Some("test-data-key".into()),
+            network: Some(sealforge_api::types::Network::Testnet),
+            ..Default::default()
+        },
+    );
+    let api = Api {
+        app: routes::router(state.clone()),
+        state,
+    };
+    let k = key(1);
+    api.register(&k).await;
+    // Its own network: created.
+    api.create_auction(&k).await;
+    // Another network, even with an otherwise valid request: refused, so no
+    // escrow exists that this coordinator would never scan.
+    for network in ["mainnet", "regtest"] {
+        let mut input = auction_input();
+        input["network"] = json!(network);
+        let (status, body) = api
+            .signed(&k, Method::POST, "/v1/auctions", Some(input))
+            .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+        assert!(
+            body.to_string().contains(&format!(
+                "runs on testnet; it can't run a {network} auction"
+            )),
+            "{body}"
+        );
+    }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
 async fn admin_endpoints_are_off_without_a_token(db: PgPool) {
     let api = Api::new(db);
     let k = key(1);

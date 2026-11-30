@@ -9,8 +9,10 @@ use zcash_protocol::consensus::NetworkType;
 
 use crate::error::ApiError;
 
-/// Minimum blocks between opening and closing (≈ 1 h at NU7's 25 s blocks).
-pub const MIN_OPEN_BLOCKS: u32 = 144;
+/// Minimum blocks between opening and closing, and for a reveal window: 3 hours
+/// at the 25-second blocks mainnet and testnet use since NU7 (ZIP 218). It was
+/// 144 blocks, 3 hours at the earlier 75-second blocks.
+pub const MIN_OPEN_BLOCKS: u32 = 432;
 
 static MIN_WINDOW: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
 
@@ -23,6 +25,15 @@ pub fn min_window_blocks() -> u32 {
 /// Called once at startup. Mainnet always keeps the default.
 pub fn set_min_window_blocks(blocks: u32) {
     let _ = MIN_WINDOW.set(blocks.max(1));
+}
+
+/// The network's name as configured and serialized: `mainnet`, `testnet`, `regtest`.
+pub fn network_name(network: Network) -> &'static str {
+    match network {
+        Network::Mainnet => "mainnet",
+        Network::Testnet => "testnet",
+        Network::Regtest => "regtest",
+    }
 }
 
 /// Address-encoding parameters for an auction's network.

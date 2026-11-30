@@ -10,7 +10,8 @@ pub struct Config {
     pub listen_addr: String,
 
     /// regtest | testnet | mainnet
-    #[arg(long, env = "SF_NETWORK", default_value = "testnet")]
+    #[arg(long, env = "SF_NETWORK", default_value = "testnet",
+          value_parser = ["mainnet", "testnet", "regtest"])]
     pub network: String,
 
     /// Zaino / lightwalletd gRPC endpoint used by the scanner and broadcaster.
@@ -73,6 +74,13 @@ pub struct Config {
     /// fee rate). Unset: the admin endpoints are off.
     #[arg(long, env = "SF_ADMIN_TOKEN", hide_env_values = true)]
     pub admin_token: Option<String>,
+
+    /// Hours after close before the coordinator publishes a result the
+    /// organiser hasn't, so refunds never wait on a missing organiser (#116).
+    /// 1 to 168.
+    #[arg(long, env = "SF_PUBLISH_DEADLINE_HOURS", default_value_t = 24,
+          value_parser = clap::value_parser!(u32).range(1..=168))]
+    pub publish_deadline_hours: u32,
 
     /// Sustained API reads (GET) allowed per client per minute; 0 turns read
     /// limits off. A quarter of it may arrive at once.
