@@ -45,6 +45,7 @@ stateDiagram-v2
 
 | Rule | Value | Where |
 |---|---|---|
+| Fee buffer before open | The escrow holds at least `min_fee_buffer_zat` (`SF_MIN_FEE_BUFFER_ZAT`: 0.05 ZEC by default on mainnet, at least 0.01 ZEC there; 0 on test networks) in payments with memo `SF1FEE:<code>`. Refunds reserve nothing for fees, so an auction with no winners would otherwise have nothing to pay them with. A ready auction whose buffer has arrived can't be cancelled | `routes/auctions.rs` `open`, `cancel` (F19) |
 | Minimum bidding window | `close_height − tip ≥ 432` blocks at open: 3 hours at the 25 s blocks mainnet and testnet use since NU7. The same minimum applies to a reveal window | `validate.rs` `MIN_OPEN_BLOCKS`. Test networks MAY lower it with `SF_MIN_WINDOW_BLOCKS`; refused on mainnet (`config.rs`) |
 | Bids count | `open_height ≤ h ≤ close_height` | `sealforge_core::selection::classify` ([2.5](/protocol/selection)) |
 | Reveal window (sealed-reveal) | `close_height < h ≤ reveal_close_height`, and `reveal_close_height ≥ close_height + 144` at creation | `selection::classify_commit_reveal`; `validate.rs` `reveal_window` |

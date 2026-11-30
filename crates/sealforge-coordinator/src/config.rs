@@ -75,6 +75,14 @@ pub struct Config {
     #[arg(long, env = "SF_ADMIN_TOKEN", hide_env_values = true)]
     pub admin_token: Option<String>,
 
+    /// The fee buffer an organiser must send (memo `SF1FEE:<code>`) before an
+    /// auction may open, in zatoshi. Refunds reserve nothing for network fees,
+    /// so without it an auction with no winners couldn't refund anyone (F19).
+    /// Default: 5,000,000 (0.05 ZEC) on mainnet, at least 1,000,000 there; 0
+    /// (optional) on test networks.
+    #[arg(long, env = "SF_MIN_FEE_BUFFER_ZAT")]
+    pub min_fee_buffer_zat: Option<u64>,
+
     /// Hours after close before the coordinator publishes a result the
     /// organiser hasn't, so refunds never wait on a missing organiser (#116).
     /// 1 to 168.

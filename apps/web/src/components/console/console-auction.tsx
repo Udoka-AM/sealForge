@@ -406,7 +406,17 @@ function Escrow({ auction }: { auction: AuctionView }) {
   const buffer = auction.owner?.fee_buffer_zat ?? 0;
   const [qr, setQr] = useState<string | null>(null);
   const [showFund, setShowFund] = useState(false);
-  const uri = paymentUri(escrow, 100_000n, `SF1FEE:${auction.code}`);
+  // The buffer this coordinator requires before an auction opens (F19).
+  const [required, setRequired] = useState(0);
+  useEffect(() => {
+    fetch("/api/coordinator/v1/status", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((s: { min_fee_buffer_zat?: number } | null) => setRequired(s?.min_fee_buffer_zat ?? 0))
+      .catch(() => {});
+  }, []);
+  const missing = Math.max(required - buffer, 0);
+  const amount = missing > 0 ? missing : 100_000;
+  const uri = paymentUri(escrow, BigInt(amount), `SF1FEE:${auction.code}`);
 
   useEffect(() => {
     if (!showFund) return;
@@ -415,9 +425,9 @@ function Escrow({ auction }: { auction: AuctionView }) {
       .catch(() => setQr(null));
   }, [showFund, uri]);
 
-  // Not before opening: a ready auction can still be cancelled, and a cancelled
-  // escrow is no longer watched, so a buffer sent then would be stranded (#40).
-  const fundable = ["open", "closed"].includes(auction.status);
+  // From ready: once a buffer arrives, a ready auction can't be cancelled, so
+  // it is never stranded in an escrow nobody watches (#40, F19).
+  const fundable = ["ready", "open", "closed"].includes(auction.status);
 
   return (
     <section aria-labelledby="escrow" className="space-y-3">
@@ -433,10 +443,20 @@ function Escrow({ auction }: { auction: AuctionView }) {
           <span className="text-muted">Fee buffer</span>
           <span className="num">{zec(buffer, auction.network)}</span>
         </div>
-        <p className="text-muted">
-          Refund and payout fees come out of the escrow and reduce your payout. A fee buffer is only
-          needed if the auction might end with no winners.
-        </p>
+        {auction.status === "ready" && missing > 0 ? (
+          <p>
+            Opening needs a fee buffer of at least{" "}
+            <span className="num">{zec(required, auction.network)}</span>. It pays the
+            refunds&rsquo; network fees if nobody wins, and what&rsquo;s unused comes back with your
+            payout. Once it arrives the auction can&rsquo;t be cancelled: open it and let it close
+            unsold instead.
+          </p>
+        ) : (
+          <p className="text-muted">
+            Refund and payout fees come out of the escrow and reduce your payout. The fee buffer
+            covers them if the auction ends with no winners.
+          </p>
+        )}
         {fundable ? (
           showFund ? (
             <div className="grid gap-4 sm:grid-cols-[200px_minmax(0,1fr)] sm:items-center">
@@ -445,7 +465,7 @@ function Escrow({ auction }: { auction: AuctionView }) {
                   // biome-ignore lint/performance/noImgElement: a local data-URI SVG
                   <img
                     src={qr}
-                    alt={`QR code to send ${zec(100_000, auction.network)} to the escrow as a fee buffer`}
+                    alt={`QR code to send ${zec(amount, auction.network)} to the escrow as a fee buffer`}
                     className="aspect-square w-full"
                   />
                 ) : (
@@ -454,7 +474,7 @@ function Escrow({ auction }: { auction: AuctionView }) {
               </div>
               <div className="space-y-3">
                 <p>
-                  Send <span className="num">{zec(100_000, auction.network)}</span> from a shielded
+                  Send <span className="num">{zec(amount, auction.network)}</span> from a shielded
                   wallet with memo <code className="num">SF1FEE:{auction.code}</code>.
                 </p>
                 <a href={uri} className={buttonClass({ variant: "secondary" })}>
@@ -467,8 +487,6 @@ function Escrow({ auction }: { auction: AuctionView }) {
               Fund fee buffer
             </Button>
           )
-        ) : auction.status === "ready" ? (
-          <p className="text-muted">You can fund it once the auction opens.</p>
         ) : null}
       </div>
     </section>

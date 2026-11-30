@@ -16,7 +16,7 @@ Status: `Testnet`. Router: `crates/sealforge-coordinator/src/routes/mod.rs`. Req
 | `GET /healthz` | public | → `ok` | Liveness |
 | `GET /readyz` | public | → readiness | Reports chain and scanner lag (`readiness_reports_chain_and_scanner_lag`) |
 | `GET /v1/chain` | public | → `ChainView { tip }` | |
-| `GET /v1/status` | public | → `CoordinatorStatus { escrow_paused, pause_reason, changed_at }` | Whether the operator has paused escrow movements, and why. The site shows a notice while paused |
+| `GET /v1/status` | public | → `CoordinatorStatus { escrow_paused, pause_reason, changed_at, min_fee_buffer_zat }` | Whether the operator has paused escrow movements, and why. The site shows a notice while paused |
 | `POST /v1/organisers` | signed with the new key | `RegisterOrganiser { display_name, invite_code }` → `OrganiserView` | Invite codes from `SF_INVITE_CODES`. `409 already_registered` |
 | `GET /v1/organisers/me` | organiser | → `OrganiserView` | |
 | `POST /v1/auctions` | organiser | `CreateAuction` → `CreatedAuction { auction, trustee_invites }` | Validation: `crates/sealforge-coordinator/src/validate.rs`. `network` must be the coordinator's own (`SF_NETWORK`), or `422`: an escrow on another network would never be scanned |
@@ -24,8 +24,8 @@ Status: `Testnet`. Router: `crates/sealforge-coordinator/src/routes/mod.rs`. Req
 | `GET /v1/auctions/{code}` | public | → `AuctionView` | `bid_count` is `null` below 5 bids (`MIN_PUBLIC_BID_COUNT`) so a count can't single out early bidders. While `closed`, `publish_by` (RFC 3339) says when the coordinator publishes the result if the organiser hasn't. Each `trustees[]` entry carries `pubkey` and `escrow_attestation` (hex), an Ed25519 signature over `sealforge-escrow-v1\n{code}\n{slot}\n{escrow_ua}` |
 | `PATCH /v1/auctions/{code}` | organiser | `UpdateAuction` → `AuctionView` | Only in `draft`, `dkg`, `ready` (`409 not_editable`) |
 | `DELETE /v1/auctions/{code}` | organiser | → 204 | `draft` only (`409 not_draft`) |
-| `POST /v1/auctions/{code}/open` | organiser | → `AuctionView` | `409 dkg_incomplete`; `422` if `close_height < tip + 144` |
-| `POST /v1/auctions/{code}/cancel` | organiser | → `AuctionView` | `409 already_open` once open: open auctions run to close |
+| `POST /v1/auctions/{code}/open` | organiser | → `AuctionView` | `409 dkg_incomplete`; `409 fee_buffer_required` until the escrow holds the coordinator's minimum fee buffer (`SF1FEE:<code>`, `min_fee_buffer_zat` on `GET /v1/status`); `422` if `close_height < tip + 432` |
+| `POST /v1/auctions/{code}/cancel` | organiser | → `AuctionView` | `409 already_open` once open: open auctions run to close. `409 fee_buffer_received` for a ready auction whose fee buffer has arrived: a cancelled escrow isn't watched, so the buffer would strand; open it and let it close unsold |
 | `POST /v1/auctions/{code}/publish` | organiser | → `AuctionView` | `closed → published`; releases the UIVK |
 | `PUT /v1/admin/auctions/{code}/fee` | admin (`Authorization: Bearer $SF_ADMIN_TOKEN`) | `{ "fee_bps": 750 }` → `AuctionView` | Sets the auction's protocol fee rate: 0, or 500 to 1500 (5% to 15%), paid to `SF_FEE_UA`. Only before the auction opens (`409 not_editable` after). `404` when `SF_ADMIN_TOKEN` isn't set. Audit-logged as `auction.fee_set` |
 | `POST /v1/admin/pause` | admin (`Authorization: Bearer $SF_ADMIN_TOKEN`) | `{ "paused": true, "reason": "…" }` or `{ "paused": false }` → `CoordinatorStatus` | Emergency pause for escrow movements. While paused, no refund or payout is planned, built or broadcast; scanning and confirmations go on and funds stay in the escrows. A reason (at most 280 characters, shown publicly) is required to pause. Kept in the database, so a restart doesn't lift it. Audit-logged as `escrow.paused` / `escrow.resumed` |

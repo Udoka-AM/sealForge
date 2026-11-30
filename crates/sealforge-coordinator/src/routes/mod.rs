@@ -80,6 +80,7 @@ pub(crate) async fn coordinator_status(
         escrow_paused,
         pause_reason,
         changed_at: changed_at.to_rfc3339(),
+        min_fee_buffer_zat: state.settings.min_fee_buffer_zat,
     })
 }
 

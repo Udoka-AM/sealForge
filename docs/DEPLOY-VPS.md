@@ -101,6 +101,7 @@ A mainnet deployment runs as a second, separate stack from the same compose file
 | `SF_IMAGE_TAG` | the stack's `.env` | `mainnet` (the web image bakes in the network and lightwallet host at build time) |
 | `SF_PG_PORT` | the stack's `.env` | `5433` (loopback port for the stack's nightly backup) |
 | `SF_NETWORK` | the stack's `.env` and `coordinator.env` | `mainnet` in both |
+| `SF_MIN_FEE_BUFFER_ZAT` | `coordinator.env` (optional) | the fee buffer an auction needs before it opens: 5,000,000 (0.05 ZEC) by default on mainnet, at least 1,000,000 |
 | `SF_LWD_UPSTREAM`, `SF_LWD_HOST` | the stack's `.env` | a mainnet lightwallet server for Envoy to forward to, and the public gRPC-web hostname |
 | `SF_COORDINATOR_ENV`, `SF_WALLET_HOST_DIR`, `SF_CLOUDFLARED_DIR` | the stack's `.env` | the stack's own files: a new `SF_DATA_KEY`, a new `SF_ADMIN_TOKEN`, its own wallet directory and tunnel credentials |
 
