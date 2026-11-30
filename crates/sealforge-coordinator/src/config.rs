@@ -10,7 +10,8 @@ pub struct Config {
     pub listen_addr: String,
 
     /// regtest | testnet | mainnet
-    #[arg(long, env = "SF_NETWORK", default_value = "testnet")]
+    #[arg(long, env = "SF_NETWORK", default_value = "testnet",
+          value_parser = ["mainnet", "testnet", "regtest"])]
     pub network: String,
 
     /// Zaino / lightwalletd gRPC endpoint used by the scanner and broadcaster.

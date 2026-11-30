@@ -58,7 +58,7 @@ pub struct CreateAuction {
     pub quantity: u32,
     pub reserve_zat: u64,
     pub close_height: u32,
-    /// Commit-reveal only: last block for reveals (at least 144 after the close).
+    /// Commit-reveal only: last block for reveals (at least 432 after the close).
     #[serde(default)]
     pub reveal_close_height: Option<u32>,
     pub payout_ua: String,

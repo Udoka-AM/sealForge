@@ -47,6 +47,10 @@ pub struct Settings {
     /// admin endpoints off. Only the digest is kept, and compared, so the
     /// comparison's timing says nothing about the token.
     pub admin_token_sha256: Option<[u8; 32]>,
+    /// The chain this coordinator scans (`SF_NETWORK`). Auctions for any
+    /// other network are refused: their escrows would never be scanned.
+    /// `None` (tests) accepts any network.
+    pub network: Option<sealforge_api::types::Network>,
     /// How long after close the coordinator publishes a result the organiser
     /// hasn't (`SF_PUBLISH_DEADLINE_HOURS`). `None` means
     /// [`DEFAULT_PUBLISH_DEADLINE`].

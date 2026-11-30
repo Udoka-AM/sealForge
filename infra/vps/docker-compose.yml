@@ -4,7 +4,12 @@
 # ports for the site.
 #
 #   docker compose -f infra/vps/docker-compose.yml --env-file /opt/sealforge/.env up -d --build
-name: sealforge
+#
+# One stack per network. A second stack on the same host (mainnet next to
+# testnet) sets its own SF_STACK_NAME, SF_IMAGE_TAG and SF_PG_PORT in its own
+# .env, with its own coordinator.env, wallet directory and tunnel
+# (docs/DEPLOY-VPS.md, "A mainnet stack").
+name: ${SF_STACK_NAME:-sealforge}
 
 services:
   postgres:
@@ -14,7 +19,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
       POSTGRES_DB: sealforge
     # Loopback only, for the nightly backup on the host.
-    ports: ["127.0.0.1:5432:5432"]
+    ports: ["127.0.0.1:${SF_PG_PORT:-5432}:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U sealforge"]
@@ -23,7 +28,7 @@ services:
     restart: unless-stopped
 
   coordinator:
-    image: sealforge-coordinator:local
+    image: sealforge-coordinator:${SF_IMAGE_TAG:-local}
     build:
       context: ../..
       dockerfile: infra/coordinator.Dockerfile
@@ -41,7 +46,7 @@ services:
     restart: unless-stopped
 
   web:
-    image: sealforge-web:local
+    image: sealforge-web:${SF_IMAGE_TAG:-local}
     build:
       context: ../..
       dockerfile: infra/web.Dockerfile
@@ -49,12 +54,12 @@ services:
         # Read at build time: next.config.ts puts it in the CSP, and
         # NEXT_PUBLIC_* names are inlined into the client bundle.
         LIGHTWALLETD_GRPCWEB: https://${SF_LWD_HOST:?gRPC-web hostname}
-        NEXT_PUBLIC_DEFAULT_NETWORK: testnet
+        NEXT_PUBLIC_DEFAULT_NETWORK: ${SF_NETWORK:?mainnet or testnet, as in coordinator.env}
     environment:
       # The site proxies /api/coordinator/* here, server side.
       COORDINATOR_URL: http://coordinator:8080
       LIGHTWALLETD_GRPCWEB: https://${SF_LWD_HOST:?}
-      NEXT_PUBLIC_DEFAULT_NETWORK: testnet
+      NEXT_PUBLIC_DEFAULT_NETWORK: ${SF_NETWORK:?}
       NODE_ENV: production
     depends_on: [coordinator]
     expose: ["3000"]
