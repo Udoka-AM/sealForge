@@ -308,8 +308,12 @@ pub async fn close_auction(state: &AppState, auction: &AuctionRow) -> Result<boo
     .execute(&mut *tx)
     .await?;
 
-    let moved = sqlx::query("UPDATE auctions SET status = 'closed', updated_at = now() WHERE id = $1 AND status = 'open'")
-        .bind(auction.id)
+    let moved = sqlx::query(
+        "UPDATE auctions SET status = 'closed', publish_by = now() + ($2::bigint * interval '1 second'), \
+         updated_at = now() WHERE id = $1 AND status = 'open'",
+    )
+    .bind(auction.id)
+    .bind(state.settings.publish_deadline().as_secs() as i64)
         .execute(&mut *tx)
         .await?
         .rows_affected();
@@ -341,13 +345,37 @@ pub async fn close_due(state: &AppState) -> Result<Vec<String>, ApiError> {
     Ok(closed)
 }
 
-/// Background loop: check for due auctions every block (~25 s on NU7).
+/// Publish every closed auction whose organiser hasn't published by its
+/// `publish_by` deadline (#116), so refunds start without them. Uses the same
+/// code as the organiser's publish, logged as a system action. Returns the
+/// codes published.
+pub async fn publish_overdue(state: &AppState) -> Result<Vec<String>, ApiError> {
+    let mut published = Vec::new();
+    for auction in db::auctions_publish_overdue(&state.db).await? {
+        match crate::routes::auctions::publish_result(state, &auction, "system", None).await {
+            Ok(()) => {
+                tracing::warn!(code = %auction.code, "published at the deadline: the organiser hadn't");
+                published.push(auction.code);
+            }
+            // The organiser published in the meantime.
+            Err(ApiError::Conflict { .. }) => {}
+            Err(err) => return Err(err),
+        }
+    }
+    Ok(published)
+}
+
+/// Background loop: every block (~25 s on NU7), close due auctions and
+/// publish overdue results.
 pub async fn run(state: AppState) {
     let mut tick = tokio::time::interval(std::time::Duration::from_secs(25));
     loop {
         tick.tick().await;
         if let Err(err) = close_due(&state).await {
             tracing::warn!(error = %err, "closing auctions failed");
+        }
+        if let Err(err) = publish_overdue(&state).await {
+            tracing::warn!(error = %err, "publishing overdue results failed");
         }
     }
 }

@@ -68,6 +68,7 @@ Indexes: `UNIQUE (pubkey)`.
 | `fee_buffer_zat` | `BIGINT` | ✓ | `0` | Funded by the organiser for ZIP-317 fees |
 | `fee_bps` | `SMALLINT` | ✓ | `0` | Protocol fee rate in basis points: 0, or 500–1500 (5–15%). Copied from `SF_FEE_BPS` at creation; the admin may change it until the auction opens (`PUT /v1/admin/auctions/{code}/fee`) |
 | `fee_ua` | `TEXT` | | `NULL` | Protocol fee address, copied from `SF_FEE_UA` at creation. Required when `fee_bps > 0` |
+| `publish_by` | `TIMESTAMPTZ` | | `NULL` | Set at close to the close time plus `SF_PUBLISH_DEADLINE_HOURS`. Once it passes, the coordinator publishes the result itself (#116) |
 | `status` | `auction_status` | ✓ | `'draft'` | See lifecycle below |
 | `created_at` / `updated_at` | `TIMESTAMPTZ` | ✓ | `now()` | |
 | `published_at` / `settled_at` | `TIMESTAMPTZ` | | `NULL` | |
