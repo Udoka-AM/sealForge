@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { headers } from "next/headers";
 import Script from "next/script";
+import { EscrowPauseBanner } from "@/components/escrow-pause-banner";
 import { HomeChrome } from "@/components/landing/home-chrome";
 import { MotionProvider } from "@/components/motion/motion-provider";
 import { OfflineBanner } from "@/components/offline-banner";
@@ -81,6 +82,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <div className="overflow-x-clip">
               <SiteHeader />
               <OfflineBanner />
+              <EscrowPauseBanner />
               <main className="container-site py-8 md:py-12">{children}</main>
             </div>
           </WalletProvider>

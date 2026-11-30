@@ -267,6 +267,18 @@ function NextAction({
             Publishing makes the clearing price, the bid set and the viewing key public, so anyone
             can audit it. Refunds start right after.
           </p>
+          {auction.publish_by ? (
+            <p className="text-sm text-muted">
+              If you don&rsquo;t, the coordinator publishes it at{" "}
+              <time dateTime={auction.publish_by} className="num text-text">
+                {new Date(auction.publish_by).toLocaleString("en-US", {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                })}
+              </time>
+              , so refunds never wait on the organiser.
+            </p>
+          ) : null}
         </>
       );
       primary = {

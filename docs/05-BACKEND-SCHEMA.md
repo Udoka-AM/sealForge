@@ -68,6 +68,7 @@ Indexes: `UNIQUE (pubkey)`.
 | `fee_buffer_zat` | `BIGINT` | ✓ | `0` | Funded by the organiser for ZIP-317 fees |
 | `fee_bps` | `SMALLINT` | ✓ | `0` | Protocol fee rate in basis points: 0, or 500–1500 (5–15%). Copied from `SF_FEE_BPS` at creation; the admin may change it until the auction opens (`PUT /v1/admin/auctions/{code}/fee`) |
 | `fee_ua` | `TEXT` | | `NULL` | Protocol fee address, copied from `SF_FEE_UA` at creation. Required when `fee_bps > 0` |
+| `publish_by` | `TIMESTAMPTZ` | | `NULL` | Set at close to the close time plus `SF_PUBLISH_DEADLINE_HOURS`. Once it passes, the coordinator publishes the result itself (#116) |
 | `status` | `auction_status` | ✓ | `'draft'` | See lifecycle below |
 | `created_at` / `updated_at` | `TIMESTAMPTZ` | ✓ | `now()` | |
 | `published_at` / `settled_at` | `TIMESTAMPTZ` | | `NULL` | |
@@ -207,6 +208,17 @@ PK `(batch_id, trustee_id)`.
 | `last_height` | `INTEGER` | ✓ | — |
 | `last_hash` | `BYTEA` | ✓ | — |
 | `updated_at` | `TIMESTAMPTZ` | ✓ | `now()` |
+
+### `coordinator_state`
+
+One row: the emergency pause for escrow movements (`crate::pause`).
+
+| Column | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `id` | `BOOLEAN` | ✓ | `TRUE` | Primary key, always `TRUE`, so there is only one row |
+| `escrow_paused` | `BOOLEAN` | ✓ | `FALSE` | While `TRUE`, no refund or payout is planned, built or broadcast. Set by `POST /v1/admin/pause` or `SF_REFUNDS_PAUSED` at startup |
+| `pause_reason` | `TEXT` | | `NULL` | At most 280 characters. Public on `GET /v1/status` |
+| `changed_at` | `TIMESTAMPTZ` | ✓ | `now()` | When the pause was last turned on or off |
 
 ### `api_nonces`
 `pubkey BYTEA`, `nonce BYTEA` (16 bytes), `seen_at TIMESTAMPTZ DEFAULT now()`. PK `(pubkey, nonce)`. Rows older than 10 minutes are purged every minute.

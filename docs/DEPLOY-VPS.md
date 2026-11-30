@@ -42,6 +42,18 @@ curl -X PUT https://sealforge.udokaam.dev/api/coordinator/v1/admin/auctions/<COD
 
 The rate shows on the auction page and is fixed when the auction opens.
 
+### Emergency pause
+
+To stop every refund and payout at once (a suspected bug, a compromised trustee, a chain problem), pause escrow movements. Nothing is planned, built or broadcast while paused; the scanner keeps confirming what is already on chain, and funds stay in the escrows. The reason is shown on the site.
+
+```bash
+curl -X POST https://sealforge.auction/api/coordinator/v1/admin/pause \
+  -H "Authorization: Bearer $SF_ADMIN_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"paused": true, "reason": "Investigating a failed refund. Funds are safe in the escrow."}'
+```
+
+Resume with `{"paused": false}`. The pause is kept in the database, so restarting the coordinator doesn't lift it. `SF_REFUNDS_PAUSED=true` also turns it on at startup (for example after a restore); unsetting the variable doesn't turn it off.
+
 ## Rate limits
 
 The coordinator limits each client's reads and writes (`SF_RATE_LIMIT_READS_PER_MIN`, `SF_RATE_LIMIT_WRITES_PER_MIN`). It only sees the web container, so the web app's proxy passes the visitor's address (Cloudflare's `CF-Connecting-IP`) in `x-forwarded-for`, and `SF_CLIENT_IP_HEADER=x-forwarded-for` tells the coordinator to use it. The address is hashed with a key drawn at startup and never stored or logged. The coordinator isn't published on any port, so only the proxy can set that header.

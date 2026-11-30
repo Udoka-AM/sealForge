@@ -22,7 +22,9 @@ pub struct Config {
     #[arg(long, env = "SF_DATA_KEY", hide_env_values = true)]
     pub data_key: Option<String>,
 
-    /// Pause the refund scheduler (rollback lever).
+    /// Pause escrow movements (refunds and payouts) at startup. The pause is
+    /// kept in the database and lifted through the admin API
+    /// (`POST /v1/admin/pause`), not by unsetting this.
     #[arg(long, env = "SF_REFUNDS_PAUSED", default_value_t = false)]
     pub refunds_paused: bool,
 
@@ -72,6 +74,13 @@ pub struct Config {
     /// fee rate). Unset: the admin endpoints are off.
     #[arg(long, env = "SF_ADMIN_TOKEN", hide_env_values = true)]
     pub admin_token: Option<String>,
+
+    /// Hours after close before the coordinator publishes a result the
+    /// organiser hasn't, so refunds never wait on a missing organiser (#116).
+    /// 1 to 168.
+    #[arg(long, env = "SF_PUBLISH_DEADLINE_HOURS", default_value_t = 24,
+          value_parser = clap::value_parser!(u32).range(1..=168))]
+    pub publish_deadline_hours: u32,
 
     /// Sustained API reads (GET) allowed per client per minute; 0 turns read
     /// limits off. A quarter of it may arrive at once.
