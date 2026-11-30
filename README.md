@@ -64,7 +64,7 @@ viewing key: the evidence does not depend on our servers.
 | **Why it matters commercially** | [docs/BUSINESS.md](docs/BUSINESS.md) |
 | **What it does, in product terms** | [docs/PRODUCT.md](docs/PRODUCT.md) |
 | **What is shipped, and what is sequenced** | [Status](#status) |
-| **Is it safe?** | [Threat model](docs/THREAT-MODEL.md) · [Security review](docs/SECURITY-REVIEW.md) · [Report a vulnerability](SECURITY.md) |
+| **Is it safe?** | [Threat model](docs/THREAT-MODEL.md) · [Security review](docs/SECURITY-REVIEW.md) · [Audit readiness package](docs/AUDIT.md) · [Report a vulnerability](SECURITY.md) |
 | **Run your own auction** | [docs/QUICKSTART.md](docs/QUICKSTART.md) |
 | **Host it** | [docs/DEPLOY-VPS.md](docs/DEPLOY-VPS.md) |
 

@@ -6,6 +6,7 @@ All notable changes to sealForge are recorded here. The format follows [Keep a C
 
 ### Added
 
+- Audit readiness package (`docs/AUDIT.md`): the release candidate, Tier 1 and Tier 2 scope with line counts, the properties to check, known issues and accepted risks, and build and test instructions, for the review ZCG commissions. (#119)
 - Publication deadline: if the organiser hasn't published a closed auction's result by its `publish_by` time (`SF_PUBLISH_DEADLINE_HOURS` after close: 24 by default, 1 to 168), the coordinator publishes it itself, through the same code, audit-logged as a system action. Refunds no longer wait on a missing organiser. The deadline is on the auction view and in the organiser's console. (#116)
 - Emergency pause for escrow movements: the operator stops every refund and payout with `POST /v1/admin/pause` (a public reason is required), without a restart, and lifts it the same way. Nothing is planned, built or broadcast while paused; scanning and confirmations go on. The pause survives restarts, is public on `GET /v1/status`, and the site shows a notice. `SF_REFUNDS_PAUSED` now turns it on at startup instead of stopping the refund worker.
 - ZIP 2005 key derivation for escrows (`sealforge_escrow::zip2005`): the trustees' shared `sk` from their contributions (draft ZIP 312), and `nk`, `qsk`, `qk` and `rivk` from it, checked against `orchard` and an independent implementation. (#108)
