@@ -8,6 +8,7 @@ The public documentation site is published with Mintlify at <https://docs.sealfo
 |---|---|
 | [THREAT-MODEL.md](THREAT-MODEL.md) | Trust assumptions, adversaries, protections, where each is enforced, known limits |
 | [SECURITY-REVIEW.md](SECURITY-REVIEW.md) | Security review: every finding (F1–F18) with its fix, tests and credit, key handling, open items |
+| [TRUSTEES.md](TRUSTEES.md) | Trustee onboarding kit: what a trustee does and doesn't, the time it takes, security practices, the testnet rehearsal, and an invitation template |
 | [AUDIT.md](AUDIT.md) | Audit readiness package: the release candidate, scope (Tier 1 and Tier 2), the properties to check, known issues and accepted risks, build and test |
 | [05-BACKEND-SCHEMA.md](05-BACKEND-SCHEMA.md) | Tables, auth flow, validation, retention, migrations |
 | [DEPLOY-VPS.md](DEPLOY-VPS.md) | Hosting the stack on one server: layout, deploys, rollback, fee and admin configuration |
