@@ -91,6 +91,14 @@ export interface ChainView {
   tip: number | null;
 }
 
+/** `GET /v1/status`: whether the operator has paused escrow movements. */
+export interface CoordinatorStatus {
+  escrow_paused: boolean;
+  pause_reason: string | null;
+  /** RFC 3339. */
+  changed_at: string;
+}
+
 /** GET /v1/auctions/{code}/refunds (aggregates only). */
 export interface RefundProgress {
   notes_total: number;

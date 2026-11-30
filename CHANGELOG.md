@@ -6,6 +6,7 @@ All notable changes to sealForge are recorded here. The format follows [Keep a C
 
 ### Added
 
+- Emergency pause for escrow movements: the operator stops every refund and payout with `POST /v1/admin/pause` (a public reason is required), without a restart, and lifts it the same way. Nothing is planned, built or broadcast while paused; scanning and confirmations go on. The pause survives restarts, is public on `GET /v1/status`, and the site shows a notice. `SF_REFUNDS_PAUSED` now turns it on at startup instead of stopping the refund worker.
 - ZIP 2005 key derivation for escrows (`sealforge_escrow::zip2005`): the trustees' shared `sk` from their contributions (draft ZIP 312), and `nk`, `qsk`, `qk` and `rivk` from it, checked against `orchard` and an independent implementation. (#108)
 - Per-client API rate limits (GCRA) for reads and writes, keyed by a salted hash of the client address that is never stored or logged, plus a cap on requests in flight. Over-budget requests get `429` with `Retry-After`. (#77)
 - Retention: 30 days after an auction is settled or cancelled, its escrow viewing key, escrow wallet file and bidders' refund addresses are erased, with an audit-log entry recording counts only. (#80)

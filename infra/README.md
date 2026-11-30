@@ -54,7 +54,7 @@ docker compose -f infra/docker-compose.yml --profile node --profile app pull
 docker compose -f infra/docker-compose.yml --profile node --profile app up -d
 ```
 
-**Rollback:** set `SF_IMAGE_TAG` to the previous tag and re-run `up -d`. Pause refunds with `SF_REFUNDS_PAUSED=true`.
+**Rollback:** set `SF_IMAGE_TAG` to the previous tag and re-run `up -d`. Pause refunds and payouts with the admin API (`POST /v1/admin/pause`, see docs/DEPLOY-VPS.md) or `SF_REFUNDS_PAUSED=true` at startup.
 
 ## Backups (task 5.6)
 
@@ -92,4 +92,4 @@ The drill restores into a scratch database, `sealforge_restore_drill`, and never
 2. Restore the latest dump into a fresh `sealforge` database with `pg_restore --no-owner`, and restore the wallet tarball into `SF_WALLET_DIR`.
 3. Start with `SF_REFUNDS_PAUSED=true`. Check `/readyz` and let the scanner catch up (`scanner_lag_blocks` ≤ 4).
 4. Batches left `awaiting_signatures` restart their signing round on their own. Batches marked `broadcast` are confirmed by the scanner once mined.
-5. Unpause refunds.
+5. Lift the pause with `POST /v1/admin/pause` and `{"paused": false}` once the checks pass.

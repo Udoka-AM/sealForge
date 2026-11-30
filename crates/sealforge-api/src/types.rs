@@ -489,6 +489,17 @@ pub struct ChainView {
     pub tip: Option<u32>,
 }
 
+/// `GET /v1/status`: whether the operator has paused escrow movements. While
+/// paused, no refund or payout is planned or sent; funds stay in the escrows.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CoordinatorStatus {
+    pub escrow_paused: bool,
+    /// Why, as the operator stated it.
+    pub pause_reason: Option<String>,
+    /// When the pause was last turned on or off (RFC 3339).
+    pub changed_at: String,
+}
+
 /// Round 1: one FROST signing commitment per spend, in `spends` order.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct PostCommitments {

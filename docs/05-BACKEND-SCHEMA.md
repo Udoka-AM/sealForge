@@ -208,6 +208,17 @@ PK `(batch_id, trustee_id)`.
 | `last_hash` | `BYTEA` | ✓ | — |
 | `updated_at` | `TIMESTAMPTZ` | ✓ | `now()` |
 
+### `coordinator_state`
+
+One row: the emergency pause for escrow movements (`crate::pause`).
+
+| Column | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `id` | `BOOLEAN` | ✓ | `TRUE` | Primary key, always `TRUE`, so there is only one row |
+| `escrow_paused` | `BOOLEAN` | ✓ | `FALSE` | While `TRUE`, no refund or payout is planned, built or broadcast. Set by `POST /v1/admin/pause` or `SF_REFUNDS_PAUSED` at startup |
+| `pause_reason` | `TEXT` | | `NULL` | At most 280 characters. Public on `GET /v1/status` |
+| `changed_at` | `TIMESTAMPTZ` | ✓ | `now()` | When the pause was last turned on or off |
+
 ### `api_nonces`
 `pubkey BYTEA`, `nonce BYTEA` (16 bytes), `seen_at TIMESTAMPTZ DEFAULT now()`. PK `(pubkey, nonce)`. Rows older than 10 minutes are purged every minute.
 

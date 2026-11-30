@@ -8,6 +8,7 @@ pub mod config;
 pub mod db;
 pub mod error;
 pub mod lifecycle;
+pub mod pause;
 pub mod ratelimit;
 pub mod refunds;
 pub mod retention;
