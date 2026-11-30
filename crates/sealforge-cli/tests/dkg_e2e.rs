@@ -668,6 +668,49 @@ async fn three_trustees_run_the_dkg_through_the_coordinator(db: PgPool) {
         .join(format!("batch-{replayed_id}.nonces"))
         .exists());
 
+    // A coordinator that changes the transaction after the trustees committed
+    // their nonces (new randomizers chosen after seeing the commitments, or a
+    // new sighash) is refused before round 2, even if it shows both signers
+    // the same new inputs.
+    let swapped: uuid::Uuid = sqlx::query_scalar(
+        "INSERT INTO tx_batches (auction_id, kind, status, sighash, spend_auth, total_out_zat, output_count) \
+         SELECT id, 'refund', 'awaiting_signatures', $2, $3, 5000000, 1 FROM auctions WHERE code = $1 RETURNING id",
+    )
+    .bind(&code)
+    .bind(&sighash[..])
+    .bind(serde_json::to_value(&spends[..1]).unwrap())
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    let swapped_id = swapped.to_string();
+    for i in [0, 1] {
+        sign_fake(&trustees[i], &url, &code).await.unwrap();
+    }
+    let mut new_spends = spends[..1].to_vec();
+    new_spends[0].alpha = hex::encode(random_alpha());
+    sqlx::query("UPDATE tx_batches SET spend_auth = $2 WHERE id = $1")
+        .bind(swapped)
+        .bind(serde_json::to_value(&new_spends).unwrap())
+        .execute(&db)
+        .await
+        .unwrap();
+    state_inputs(&trustees[1], &url, &code, &swapped_id).await;
+    let err = sign_fake(&trustees[0], &url, &code).await.unwrap_err();
+    assert!(err.to_string().contains("changed the transaction"), "{err}");
+    let shared: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM signature_shares WHERE batch_id = $1 AND shares_json IS NOT NULL",
+    )
+    .bind(swapped)
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    assert_eq!(shared, 0, "no share left either trustee");
+    sqlx::query("UPDATE tx_batches SET status = 'failed' WHERE id = $1")
+        .bind(swapped)
+        .execute(&db)
+        .await
+        .unwrap();
+
     // A coordinator that shows the two signers different commitment sets is
     // caught before either releases a share (stream 2c).
     let equivocated: uuid::Uuid = sqlx::query_scalar(

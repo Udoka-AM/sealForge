@@ -45,6 +45,7 @@ All notable changes to sealForge are recorded here. The format follows [Keep a C
 
 ### Security
 
+- Trustees sign at round 2 only the transaction they committed their nonces to at round 1 (its sighash and every randomizer), in the CLI and the browser. A compromised coordinator could otherwise have swapped in new randomizers after seeing the commitments (F18, found in the preliminary review before the audit, #117).
 - An auction opens only once the escrow holds the coordinator's minimum fee buffer (`SF_MIN_FEE_BUFFER_ZAT`: 0.05 ZEC by default on mainnet), because refunds reserve nothing for network fees and an auction with no winners would otherwise have nothing to pay them with. The buffer can be sent once the escrow is ready, and a ready auction whose buffer has arrived can't be cancelled, so it's never stranded. `GET /v1/status` shows the minimum, and `fund-fees` and the console default to what's missing. (F19, found in the preliminary review, #117)
 - `url` 2.5.9 for RUSTSEC-2026-0592 (stack overflow in `Url::origin` on nested `blob:` URLs).
 - Dependency updates for RUSTSEC-2026-0385 (`ctutils`), RUSTSEC-2026-0382 (`rustls-webpki`) and RUSTSEC-2026-0381 (`webpki-roots`), and Next.js 16.4.6 for seven advisories, including cross-client response injection in self-hosted deployments. (#76)
