@@ -21,7 +21,9 @@ pub struct Config {
     #[arg(long, env = "SF_DATA_KEY", hide_env_values = true)]
     pub data_key: Option<String>,
 
-    /// Pause the refund scheduler (rollback lever).
+    /// Pause escrow movements (refunds and payouts) at startup. The pause is
+    /// kept in the database and lifted through the admin API
+    /// (`POST /v1/admin/pause`), not by unsetting this.
     #[arg(long, env = "SF_REFUNDS_PAUSED", default_value_t = false)]
     pub refunds_paused: bool,
 

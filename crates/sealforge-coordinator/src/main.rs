@@ -119,7 +119,16 @@ async fn main() -> anyhow::Result<()> {
             "shortened refund delays (test network)"
         );
     }
-    tokio::spawn(refunds::run(state.clone(), config.refunds_paused, policy));
+    if config.refunds_paused {
+        sealforge_coordinator::pause::set(
+            &state.db,
+            true,
+            "SF_REFUNDS_PAUSED was set at startup",
+            "system",
+        )
+        .await?;
+    }
+    tokio::spawn(refunds::run(state.clone(), policy));
     tokio::spawn(retention::run(state.db.clone(), config.wallet_dir.clone()));
 
     // Per-client limits run first, so a refused request never waits for a slot

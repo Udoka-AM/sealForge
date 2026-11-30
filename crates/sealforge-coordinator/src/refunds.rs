@@ -234,30 +234,44 @@ pub async fn batch_due(
     Ok(created)
 }
 
-/// Background loop: plan new refunds and batch due notes every minute.
-pub async fn run(state: AppState, paused: bool, policy: RefundPolicy) {
-    if paused {
-        tracing::warn!("refunds paused (SF_REFUNDS_PAUSED)");
-        return;
-    }
+/// Background loop: run [`step`] every minute.
+pub async fn run(state: AppState, policy: RefundPolicy) {
     let mut tick = tokio::time::interval(Duration::from_secs(60));
     loop {
         tick.tick().await;
-        if let Err(err) = plan_published(&state, &policy).await {
-            tracing::warn!(error = %err, "refund planning failed");
-        }
-        match crate::routes::batches::reset_stalled(&state, SIGNING_TIMEOUT).await {
-            Ok(0) => {}
-            Ok(n) => tracing::warn!(batches = n, "reset stalled signing rounds"),
-            Err(err) => tracing::warn!(error = %err, "resetting stalled signing rounds failed"),
-        }
-        if let Err(err) = plan_late(&state, &policy).await {
-            tracing::warn!(error = %err, "late refund planning failed");
-        }
-        if let Err(err) = batch_due(&state, &policy, Utc::now()).await {
-            tracing::warn!(error = %err, "refund batching failed");
+        step(&state, &policy, Utc::now()).await;
+    }
+}
+
+/// One pass: plan new refunds, reset stalled signing rounds, plan late
+/// refunds and batch due notes. Does nothing while escrow movements are
+/// paused (`crate::pause`), or when the pause can't be read. Returns whether
+/// it ran.
+pub async fn step(state: &AppState, policy: &RefundPolicy, now: chrono::DateTime<Utc>) -> bool {
+    match crate::pause::is_paused(&state.db).await {
+        Ok(false) => {}
+        Ok(true) => return false,
+        Err(err) => {
+            // Unknown state: don't move funds until it can be read.
+            tracing::warn!(error = %err, "reading the escrow pause failed");
+            return false;
         }
     }
+    if let Err(err) = plan_published(state, policy).await {
+        tracing::warn!(error = %err, "refund planning failed");
+    }
+    match crate::routes::batches::reset_stalled(state, SIGNING_TIMEOUT).await {
+        Ok(0) => {}
+        Ok(n) => tracing::warn!(batches = n, "reset stalled signing rounds"),
+        Err(err) => tracing::warn!(error = %err, "resetting stalled signing rounds failed"),
+    }
+    if let Err(err) = plan_late(state, policy).await {
+        tracing::warn!(error = %err, "late refund planning failed");
+    }
+    if let Err(err) = batch_due(state, policy, now).await {
+        tracing::warn!(error = %err, "refund batching failed");
+    }
+    true
 }
 
 /// Refund progress for an auction (aggregates only).

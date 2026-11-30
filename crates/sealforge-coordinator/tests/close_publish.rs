@@ -447,6 +447,25 @@ async fn closes_at_close_height_and_publishes_an_auditable_result(db: PgPool) {
 
     let policy = RefundPolicy::default();
     let before = chrono::Utc::now();
+
+    // While escrow movements are paused, a refund pass does nothing: no
+    // refund is planned and the auction stays published.
+    sealforge_coordinator::pause::set(&db, true, "testing the pause", "admin")
+        .await
+        .unwrap();
+    assert!(!refunds::step(&state, &policy, chrono::Utc::now()).await);
+    let (status, planned): (String, i64) = sqlx::query_as(
+        "SELECT (SELECT status::text FROM auctions WHERE code = $1), (SELECT count(*) FROM refund_notes)",
+    )
+    .bind(&code)
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    assert_eq!((status.as_str(), planned), ("published", 0));
+    sealforge_coordinator::pause::set(&db, false, "", "admin")
+        .await
+        .unwrap();
+
     assert_eq!(
         refunds::plan_published(&state, &policy).await.unwrap(),
         vec![code.clone()]
