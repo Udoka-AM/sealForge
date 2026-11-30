@@ -238,7 +238,7 @@ Status: `Testnet` (hosted instance at `sealforge.auction`).
 
 - **Compose:** `infra/docker-compose.yml`: Postgres; Zebra, Zaino and Envoy (profile `node`); coordinator and Caddy (profile `app`). Coordinator image: `infra/coordinator.Dockerfile`. Runbook: `infra/README.md`.
 - **Caddy** (`infra/Caddyfile`): TLS, and access logs with `remote_ip`, `client_ip` and `X-Forwarded-For` deleted. Caddy redacts `Authorization` by default (SECURITY-REVIEW AC14).
-- **Envoy** (`infra/envoy.yaml`, `infra/envoy-tls.yaml`): gRPC-web to gRPC in front of Zaino, CORS limited to the gRPC-web headers.
+- **Envoy** (`infra/envoy.yaml`, `infra/envoy-tls.yaml`): gRPC-web to gRPC in front of Zaino, CORS limited to the gRPC-web headers. The public proxy (`envoy-tls.yaml`) limits call length, calls a second and calls in flight for the whole proxy, and logs no client IPs.
 - **Backups:** `scripts/backup.sh` (custom-format dump plus the wallet directory), `scripts/restore-drill.sh` (restores into a scratch database and checks migrations, row counts, and that every UFVK and refund address decrypts). Drill record: [evidence/backup-drill.md](https://github.com/Udoka-AM/sealForge/blob/main/docs/evidence/backup-drill.md). Encryption with `age` and the off-site copy are not drilled yet.
 - **If `SF_DATA_KEY` is lost, the coordinator can't spend the escrows.** Its copy of the FVK (`nk`, `rivk`) is inside the encrypted UFVK. Each trustee also keeps the FVK and the escrow's `sk` with its key share and in its backup string (#52, #108), so two trustees still hold everything a spend needs; building that spend without the coordinator isn't automated yet (#64). Keep `SF_DATA_KEY` outside every backup, in a password manager plus an offline copy.
 

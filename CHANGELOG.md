@@ -6,6 +6,7 @@ All notable changes to sealForge are recorded here. The format follows [Keep a C
 
 ### Added
 
+- Limits on the public gRPC-web proxy (`infra/envoy-tls.yaml`): a call streams for at most 300 s (60 s with no data), at most 20 calls a second on average in bursts of 200, and at most 64 calls in flight to the upstream lightwallet server. Refused calls get `429` or `503` with the CORS headers. The limits are for the whole proxy; [DEPLOY-VPS.md](docs/DEPLOY-VPS.md#rate-limits) adds a per-visitor rule at the Cloudflare edge.
 - ZIP 2005 key derivation for escrows (`sealforge_escrow::zip2005`): the trustees' shared `sk` from their contributions (draft ZIP 312), and `nk`, `qsk`, `qk` and `rivk` from it, checked against `orchard` and an independent implementation. (#108)
 - Per-client API rate limits (GCRA) for reads and writes, keyed by a salted hash of the client address that is never stored or logged, plus a cap on requests in flight. Over-budget requests get `429` with `Retry-After`. (#77)
 - Retention: 30 days after an auction is settled or cancelled, its escrow viewing key, escrow wallet file and bidders' refund addresses are erased, with an audit-log entry recording counts only. (#80)
