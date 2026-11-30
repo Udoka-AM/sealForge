@@ -58,7 +58,7 @@ These are the claims sealForge makes. Each names where it is enforced.
 4. **The escrow address belongs to the trustees.** Each trustee rebuilds the escrow address from its own key share and its own `sk` and signs an attestation; bidders' browsers, the trustees and the auditor check those attestations; on mainnet each trustee's per-auction key is certified by a published long-term key (F10, F13, F14, #53, #78).
 5. **Escrow keys follow ZIP 2005.** The trustees agree on `sk` from one contribution each (draft ZIP 312 contributory generation), derive `nk`, `qsk`, `qk` and `rivk`, and report a commitment and `nk ‖ qk`; the coordinator builds the escrow only if all three agree and never sees `sk` or `qsk` (`zip2005.rs`, `routes/dkg.rs` `complete`).
 6. **The result is a pure function of the chain.** Selection, clearing and the Merkle root are computed by `sealforge-core`, identically in the coordinator, the CLI auditor and the browser auditor, from payments decrypted with the published viewing key.
-7. **Funds can't be stranded by a missing party.** A missing organiser: the coordinator publishes at the deadline (#116). A missing coordinator: two trustees sweep the escrow from their backups alone (#52, #71). One missing trustee: any two of three sign.
+7. **Funds can't be stranded by a missing party or missing fees.** A missing organiser: the coordinator publishes at the deadline (#116). A missing coordinator: two trustees sweep the escrow from their backups alone (#52, #71). One missing trustee: any two of three sign. Refund fees: an auction opens only once the organiser's fee buffer is in the escrow, because refunds reserve nothing for fees (F19).
 8. **The operator can stop all escrow movements at once** without a restart, and the pause survives restarts (#120).
 
 ## 5. Known issues and accepted risks
@@ -80,7 +80,25 @@ The full threat model, with every trust assumption: [THREAT-MODEL.md](THREAT-MOD
 
 ## 6. Earlier findings
 
-[SECURITY-REVIEW.md](SECURITY-REVIEW.md) lists every finding with its fix and test: F1 to F18, including seven reported by an outside reviewer (four High) and F18 from the preliminary review before this freeze. Its key-handling table says where each secret lives and what stealing it gives.
+[SECURITY-REVIEW.md](SECURITY-REVIEW.md) lists every finding with its fix and test: F1 to F19, including seven reported by an outside reviewer (four High), and F18 and F19 from the preliminary review before this freeze. Its key-handling table says where each secret lives and what stealing it gives.
+
+### The preliminary review before the freeze (#117)
+
+A read-through of the Tier 1 code by the team, before tagging, so the external review starts from code already reviewed once.
+
+| Area | Result |
+|---|---|
+| FROST signing (`sealforge-escrow::signing`), the CLI and browser signing rounds | **F18**: round 2 wasn't pinned to the transaction committed to at round 1. Fixed |
+| Refund fees and liveness (`sealforge-core::refunds`, the open rules) | **F19**: refunds reserve nothing for fees, so an auction with no winners and no buffer couldn't refund. Fixed by requiring the fee buffer |
+| Network configuration (#118) | A coordinator accepted auctions for another network; mainnet block times assumed 75 s; mainnet could start without the data key or admin token. Fixed in #122 |
+| Batch signing endpoints (`routes/batches.rs`): who may commit, state inputs and share | No findings: every call is tied to the batch's auction, commitments and shares are accepted once, shares only from the two chosen signers, under a row lock |
+| Trustee refund ledger (`sealforge-verify::refunds`) | No findings: notes must fit each bid's refund split across every batch signed, unlisted payments are refunded in full, the fee buffer can't be claimed as a refund, and the transaction must pay exactly the claimed notes |
+| Refund planning (`refunds.rs`) | No findings: planned once per auction in one transaction guarded by the status change |
+| Request authentication (`SF-Sig`) | No findings: the signature covers method, path and query, timestamp, nonce and the body's hash; the 60 s window is well inside the 10-minute nonce memory |
+| The coordinator-less sweep (`recover.rs`) | No findings: the co-signer checks network, escrow, the other signer and the destination it typed, and runs the payout checks before committing and signing in one step |
+| Clearing (`sealforge-core::clearing`) | No findings: checked arithmetic within `MAX_MONEY`, 128-bit fee arithmetic, a deterministic order, refunds by checked subtraction |
+
+Not covered in depth by this pass, and so worth the external review's time: the scanner's ingest of payments and memos, the DKG relay's package handling beyond the ZIP 2005 changes, and the Tier 2 code (the browser wallet and the web app's key and receipt handling).
 
 ## 7. Build and test
 
