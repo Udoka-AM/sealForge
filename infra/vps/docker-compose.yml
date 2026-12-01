@@ -60,6 +60,10 @@ services:
       COORDINATOR_URL: http://coordinator:8080
       LIGHTWALLETD_GRPCWEB: https://${SF_LWD_HOST:?}
       NEXT_PUBLIC_DEFAULT_NETWORK: ${SF_NETWORK:?}
+      # Optional private service that verifies a gallery payment using the
+      # gallery wallet's incoming viewing key. Never expose that key to web.
+      GALLERY_PAYMENT_VERIFIER_URL: ${GALLERY_PAYMENT_VERIFIER_URL:-}
+      GALLERY_PAYMENT_VERIFIER_TOKEN: ${GALLERY_PAYMENT_VERIFIER_TOKEN:-}
       NODE_ENV: production
     depends_on: [coordinator]
     expose: ["3000"]
