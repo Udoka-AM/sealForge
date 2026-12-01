@@ -4,13 +4,13 @@ All notable changes to sealForge are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
-## [0.2.0-rc.1] - 2026-11-30
-
-The release candidate for the independent security review commissioned by Zcash Community Grants ([docs/AUDIT.md](docs/AUDIT.md)). After the review's findings are fixed, this code runs on mainnet.
-
 ### Added
 
 - Trustee onboarding kit (`docs/TRUSTEES.md`): what a trustee does and doesn't, the time it takes at each stage, security practices, the testnet rehearsal before a mainnet auction, and an invitation template (Mainnet gate #56).
+
+## [0.2.0-rc.1] - 2026-11-30
+
+The release candidate for the independent security review commissioned by Zcash Community Grants ([docs/AUDIT.md](docs/AUDIT.md)). After the review's findings are fixed, this code runs on mainnet.
 
 ### Added
 
