@@ -21,11 +21,12 @@ be made public.
 The gallery does not treat a buyer's click as evidence of payment. The client calls:
 
 ```
-GET /api/gallery/payments/<order-reference>?amountZat=<integer-zatoshi>
+GET /api/gallery/payments/<order-reference>?work=<work-id>
 ```
 
 Set `GALLERY_PAYMENT_VERIFIER_URL` to a private verifier service before opening the collection
-for orders. The service receives a JSON body containing `reference`, `amountZat` and
+for orders. The web server looks the amount up from the work's price (a buyer cannot choose it) and
+sends the service a JSON body containing `reference`, `workId`, `amountZat` and
 `recipient`, and must return one of these responses:
 
 ```json
