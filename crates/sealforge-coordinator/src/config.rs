@@ -47,7 +47,7 @@ pub struct Config {
     pub refund_delay_secs: Option<String>,
 
     /// Test networks only: the shortest bidding and reveal window in blocks
-    /// (default 144). Refused on mainnet.
+    /// (default 432, `MIN_OPEN_BLOCKS`). Refused on mainnet.
     #[arg(long, env = "SF_MIN_WINDOW_BLOCKS")]
     pub min_window_blocks: Option<u32>,
 

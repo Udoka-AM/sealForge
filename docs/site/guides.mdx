@@ -11,7 +11,7 @@ Short, role-by-role. The step-by-step setup with commands is [QUICKSTART.md](htt
 Status: `Testnet` (CLI and `/console`).
 
 1. Register: `sealforge init --invite <code> --name <name>` creates `~/.sealforge/organiser.key` (owner-only), or load a key in `/console`.
-2. Describe the auction in a TOML file (`examples/auction.toml`): mode (`uniform_price` | `first_price`), quantity, reserve, close height, payout UA (Orchard receiver required), three trustee labels. For sealed-reveal, set `bid_mode = "commit_reveal"` and `reveal_close_height ≥ close_height + 144`.
+2. Describe the auction in a TOML file (`examples/auction.toml`): mode (`uniform_price` | `first_price`), quantity, reserve, close height, payout UA (Orchard receiver required), three trustee labels. For sealed-reveal, set `bid_mode = "commit_reveal"` and `reveal_close_height ≥ close_height + 432` (3 hours).
 3. `sealforge auction new <file>` prints three one-time trustee invites. Send each over a private channel.
 4. After the trustees finish the DKG, **send the fee buffer**: `sealforge auction fund-fees <CODE>` prints a ZIP 321 request (memo `SF1FEE:<CODE>`) for what the coordinator requires before opening (0.05 ZEC by default on mainnet; `GET /v1/status` shows it). It pays the refunds' network fees if nobody wins, and what's unused comes back with your payout. Once it arrives the auction can't be cancelled; if you change your mind, open it and let it close unsold.
 5. Then `sealforge auction open <CODE>`. The close height must be at least the tip + 432 ([2.2 Lifecycle](/protocol/lifecycle#height-rules)).

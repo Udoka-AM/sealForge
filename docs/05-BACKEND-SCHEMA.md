@@ -56,7 +56,7 @@ Indexes: `UNIQUE (pubkey)`.
 | `reserve_zat` | `BIGINT` | ✓ | `0` | ≥ 0 |
 | `open_height` | `INTEGER` | | `NULL` | Set when opened |
 | `close_height` | `INTEGER` | ✓ | — | Last height whose bids count |
-| `reveal_close_height` | `INTEGER` | | `NULL` | Commit-reveal only. Last block for reveals; at least `close_height + 144` |
+| `reveal_close_height` | `INTEGER` | | `NULL` | Commit-reveal only. Last block for reveals; at least `close_height + 432` (3 hours) |
 | `threshold` | `SMALLINT` | ✓ | `2` | FROST *t* |
 | `max_signers` | `SMALLINT` | ✓ | `3` | FROST *n* |
 | `escrow_ua` | `TEXT` | | `NULL` | Set after DKG |
@@ -282,7 +282,7 @@ Enforced in the coordinator handlers (role extractor + per-auction ownership che
 | `title` | 1–120 chars, trimmed |
 | `quantity` | 1–100,000 |
 | `reserve_zat` | 0 ≤ x ≤ 2.1 × 10^15 |
-| `close_height` | > current height + 144 (≥ 1 h on NU7) when opening |
+| `close_height` | ≥ current height + 432 (3 hours at 25 s blocks) when opening |
 | `threshold`, `max_signers` | v1 fixed at 2 and 3 |
 | `payout_ua`, `escrow_ua` | Valid Unified Address for the auction's network, includes a shielded receiver, no transparent-only |
 | Memo (bid) | ZIP-302 text memo, ≤ 512 bytes, grammar `SF1:<code>:<commitment-hex64>:<refund_ua>`. `code` must equal the auction's code. `refund_ua` must be a valid UA on the same network with a shielded receiver |
