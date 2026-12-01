@@ -22,7 +22,7 @@ Choosing a mode: deposit mode is simpler for bidders (one payment) but the coord
 
 ## Trustee
 
-Status: `Testnet`. Code: `crates/sealforge-cli/src/trustee.rs`, browser `/trustee/<CODE>` (`crates/sealforge-signer-wasm`).
+Status: `Testnet`. Code: `crates/sealforge-cli/src/trustee.rs`, browser `/trustee/<CODE>` (`crates/sealforge-signer-wasm`). Deciding whether to be a trustee: the [trustee onboarding kit](https://github.com/Udoka-AM/sealForge/blob/main/docs/TRUSTEES.md) says what it involves and takes.
 
 0. **Once, before your first auction:** `sealforge trustee identity --published-at <URL or handle>` makes your long-term trustee key. On mainnet it is required: an auction won't open until all three trustees are certified. Post the line it prints at that place (your website, GitHub profile, X bio) and leave it there. In every auction you join, this key vouches for your key, so bidders can tell you from a stand-in.
 1. `sealforge trustee join <invite>` (your long-term key vouches for you automatically; if you joined without one, run `sealforge trustee certify <CODE>` later), then `sealforge trustee dkg <CODE> --wait`. Your key share is written to your disk (owner-only).
