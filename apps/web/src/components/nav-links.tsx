@@ -11,6 +11,7 @@ type Item = { href: string; label: string; match: (p: string) => boolean };
 
 const ITEMS: Item[] = [
   { href: "/", label: "Auctions", match: (p) => p === "/" || p.startsWith("/a/") },
+  { href: "/gallery", label: "Gallery", match: (p) => p.startsWith("/gallery") },
   { href: "/verify", label: "Verify", match: (p) => p.startsWith("/verify") },
   {
     href: "/how-it-works",
