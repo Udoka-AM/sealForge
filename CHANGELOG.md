@@ -4,6 +4,10 @@ All notable changes to sealForge are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [0.2.0-rc.1] - 2026-11-30
+
+The release candidate for the independent security review commissioned by Zcash Community Grants ([docs/AUDIT.md](docs/AUDIT.md)). After the review's findings are fixed, this code runs on mainnet.
+
 ### Added
 
 - Trustee onboarding kit (`docs/TRUSTEES.md`): what a trustee does and doesn't, the time it takes at each stage, security practices, the testnet rehearsal before a mainnet auction, and an invitation template (Mainnet gate #56).
@@ -60,5 +64,6 @@ All notable changes to sealForge are recorded here. The format follows [Keep a C
 
 First public release: sealed-bid auctions in shielded ZEC with a 2-of-3 FROST escrow, deposit and sealed-reveal bid modes, uniform-price and first-price clearing, unlinkable refunds, bidder receipts with Merkle inclusion proofs, an auditor in the CLI and in the browser, an in-browser wallet, the organiser console and browser trustee signing, running on Zcash testnet.
 
-[Unreleased]: https://github.com/Udoka-AM/sealForge/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Udoka-AM/sealForge/compare/v0.2.0-rc.1...HEAD
+[0.2.0-rc.1]: https://github.com/Udoka-AM/sealForge/releases/tag/v0.2.0-rc.1
 [0.1.0]: https://github.com/Udoka-AM/sealForge/releases/tag/v0.1.0
