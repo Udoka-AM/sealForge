@@ -1,46 +1,35 @@
 # Gallery operations
 
 The collection shown at `/gallery` lives in `apps/web/src/content/gallery-collection.ts`.
-Each entry holds the public details, USD price, category and image URL for one work. The
-gallery calculates the displayed ZEC amount from its configured reference rate and puts a
-per-order reference in the Zcash payment memo.
+Each work has an id, a title, a price in ZEC, an image and its alt text. To add or change a
+work, put the image in `apps/web/public/gallery/` and edit the list.
 
-## Updating the collection
+## How an order works
 
-Edit the `galleryCollection` array to add, remove or revise a work. Images currently use
-hosted Unsplash URLs so the deployed site stays fast without storing media in the repository.
-For the permanent collection, replace each `image` URL with a URL from the gallery's approved
-image host. Keep the `imageAlt` text descriptive.
+The gallery is a temporary storefront and doesn't verify payments on chain. A shielded
+payment can only be seen with the wallet's viewing key, and the site has none.
 
-Do not add an unauthenticated browser upload endpoint. A curator upload tool needs an
-authenticated account, private media storage and an image-processing pipeline before it can
-be made public.
+1. The buyer picks a work and gets a ZIP 321 request: the gallery address, the price and a
+   memo `SF Gallery <order reference>`.
+2. After paying, they click "I've sent the payment" and enter an email and delivery details.
+3. `POST /api/gallery/orders` emails the seller (through Resend) the work, the amount to look
+   for, the memo and the buyer's details. The email says the payment is **not verified**.
+4. The seller checks their wallet for a payment with that memo and amount, then replies to
+   the buyer (the email's reply-to) and ships.
 
-## Payment verification
+Nothing is stored on the server: the order exists only in the seller's inbox. Requests are
+limited to 5 per client per 10 minutes, and a hidden form field catches simple bots.
 
-The gallery does not treat a buyer's click as evidence of payment. The client calls:
+## Configuration (`/opt/sealforge/.env` on the VPS)
 
-```
-GET /api/gallery/payments/<order-reference>?work=<work-id>
-```
+| Variable | Purpose |
+|---|---|
+| `EMAIL_API` | Resend API key. Without it, the order form reports that orders aren't open. |
+| `GALLERY_ORDER_EMAIL_TO` | Where orders go. Default `business.sealforge@gmail.com`. |
+| `GALLERY_ORDER_EMAIL_FROM` | Sender. Default `SealForge Gallery <onboarding@resend.dev>`, which Resend only delivers to the account owner's own address. To send to any address, verify a domain in Resend and set this to an address on it. |
 
-Set `GALLERY_PAYMENT_VERIFIER_URL` to a private verifier service before opening the collection
-for orders. The web server looks the amount up from the work's price (a buyer cannot choose it) and
-sends the service a JSON body containing `reference`, `workId`, `amountZat` and
-`recipient`, and must return one of these responses:
+## Later: automatic verification
 
-```json
-{ "status": "awaiting" }
-{ "status": "verified", "confirmations": 1 }
-```
-
-The verifier must scan the gallery wallet with an incoming viewing key and match the shielded
-recipient, payment memo reference and exact zatoshi amount. It must not accept a wallet address,
-buyer assertion or transaction ID alone as confirmation. If the service is protected, set
-`GALLERY_PAYMENT_VERIFIER_TOKEN`; the web server passes it to the verifier as a bearer token.
-
-On the VPS, keep both variables in `/opt/sealforge/.env`; the Docker Compose web service passes
-them only to the server-side Next.js process.
-
-Never put a spending key or incoming viewing key in browser code, a public environment variable,
-or this repository.
+To confirm payments automatically, run a private verifier that scans the gallery wallet with
+its incoming viewing key and matches the memo and amount. Never put a spending key or viewing
+key in browser code, a public environment variable or this repository.
