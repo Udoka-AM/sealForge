@@ -6,7 +6,8 @@ All notable changes to sealForge are recorded here. The format follows [Keep a C
 
 ### Added
 
-- Gallery storefront redesign at `/gallery` (collection content in `apps/web/src/content/gallery-collection.ts`, operations in `docs/GALLERY-OPERATIONS.md`). A purchase is confirmed only by a server-side check against a private payment verifier, which looks the amount up from the work's price; the page can't approve a payment itself, and with no verifier configured nothing confirms.
+- Gallery storefront redesign at `/gallery` (collection content in `apps/web/src/content/gallery-collection.ts`, operations in `docs/GALLERY-OPERATIONS.md`).
+- Gallery photographs replace the placeholder works, priced in ZEC. Orders are emailed to the seller (`POST /api/gallery/orders`, Resend) with the amount and payment memo to look for; the page no longer claims on-chain verification, and the unused payment-verifier route is removed.
 - Trustee onboarding kit (`docs/TRUSTEES.md`): what a trustee does and doesn't, the time it takes at each stage, security practices, the testnet rehearsal before a mainnet auction, and an invitation template (Mainnet gate #56).
 
 ## [0.2.0-rc.1] - 2026-11-30
