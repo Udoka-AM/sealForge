@@ -33,7 +33,7 @@ import { type GalleryArtwork, galleryCollection } from "@/content/gallery-collec
 import { GALLERY_WALLET as WALLET, zecString } from "@/lib/gallery-pricing";
 import "./gallery.css";
 
-const SIGNAL = "@ghostDev.56";
+const CONTACT = "business@sealforge.auction";
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 type Step = "detail" | "payment" | "details" | "received";
@@ -182,7 +182,10 @@ export function Gallery({ usdPerZec }: { usdPerZec: number | null }) {
       <footer className="gx-footer">
         <span>sealForge · The Gallery</span>
         <span>
-          Questions about a work: Signal <b>{SIGNAL}</b>
+          Questions about a work:{" "}
+          <a href={`mailto:${CONTACT}`}>
+            <b>{CONTACT}</b>
+          </a>
         </span>
       </footer>
 
@@ -608,7 +611,10 @@ function ArtworkDialog({
                   your payment arrives, then write to the email you gave.
                 </p>
                 <p className="gx-fine">
-                  Seller enquiries: Signal <b>{SIGNAL}</b>
+                  Seller enquiries:{" "}
+                  <a href={`mailto:${CONTACT}`}>
+                    <b>{CONTACT}</b>
+                  </a>
                 </p>
                 <button type="button" className="gx-primary" onClick={onClose}>
                   Back to the collection
