@@ -10,6 +10,10 @@ All notable changes to sealForge are recorded here. The format follows [Keep a C
 - Gallery photographs replace the placeholder works, priced in ZEC. Orders are emailed to the seller (`POST /api/gallery/orders`, Resend) with the amount and payment memo to look for; the page no longer claims on-chain verification, and the unused payment-verifier route is removed.
 - Trustee onboarding kit (`docs/TRUSTEES.md`): what a trustee does and doesn't, the time it takes at each stage, security practices, the testnet rehearsal before a mainnet auction, and an invitation template (Mainnet gate #56).
 
+### Fixed
+
+- Docs and the example auction file still gave the minimum bidding and reveal window as 144 blocks and quoted 75-second block timings. They now match the code: 432 blocks (3 hours at 25-second blocks).
+
 ## [0.2.0-rc.1] - 2026-11-30
 
 The release candidate for the independent security review commissioned by Zcash Community Grants ([docs/AUDIT.md](docs/AUDIT.md)). After the review's findings are fixed, this code runs on mainnet.

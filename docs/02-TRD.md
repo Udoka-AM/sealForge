@@ -143,7 +143,7 @@ No analytics or third-party trackers ship in the bid or ShieldRamp flows. Server
 | Metric | Target |
 |---|---|
 | Coordinator API latency | p95 < 300 ms for reads, < 800 ms for writes |
-| Bid detection lag | ≤ 2 blocks after confirmation (~2.5 min at 75 s blocks) |
+| Bid detection lag | ≤ 2 blocks after confirmation (~50 s at 25 s blocks) |
 | Auditor rescan (browser, WASM) | < 60 s for a 3,500-block range (one day) on a mid-range laptop |
 | Auditor rescan (CLI) | < 15 s for the same range |
 | Clearing computation | < 1 s for 20,000 bids |
