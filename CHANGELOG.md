@@ -8,6 +8,7 @@ All notable changes to sealForge are recorded here. The format follows [Keep a C
 
 - Gallery storefront redesign at `/gallery` (collection content in `apps/web/src/content/gallery-collection.ts`, operations in `docs/GALLERY-OPERATIONS.md`).
 - Gallery photographs replace the placeholder works, priced in ZEC. Orders are emailed to the seller (`POST /api/gallery/orders`, Resend) with the amount and payment memo to look for; the page no longer claims on-chain verification, and the unused payment-verifier route is removed.
+- Gallery redesign: a dark room with scroll, reveal and hover motion (off under reduced motion). Each work opens with a short description, and prices show ZEC with an indicative USD conversion fetched on the server and cached for ten minutes (ZEC alone if the rate is unavailable). Gallery styles moved out of `globals.css` into `components/gallery/gallery.css`.
 - Trustee onboarding kit (`docs/TRUSTEES.md`): what a trustee does and doesn't, the time it takes at each stage, security practices, the testnet rehearsal before a mainnet auction, and an invitation template (Mainnet gate #56).
 
 ### Fixed
