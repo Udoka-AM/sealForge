@@ -26,7 +26,10 @@ Keep secrets outside the checkout:
 /opt/sealforge/cloudflared/       config.yml (from infra/vps/cloudflared.example.yml) + credentials.json
                                   (600, owned by 65532)
 /var/lib/sealforge/wallets/       escrow-<auction id>.sqlite  (700, owned by 10001)
+/opt/sealforge/private/           optional preview bundles, read-only in `web` (root:1000, 750; docs/PREVIEWS.md)
 ```
+
+Preview access (`SF_PREVIEW_SECRET`, `SF_PREVIEW_KEYS`) also goes in `/opt/sealforge/.env`; without both, previews are off.
 
 `SF_DATA_KEY` also goes in the team password manager. Without it no backup can spend from an escrow.
 
