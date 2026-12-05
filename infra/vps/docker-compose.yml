@@ -66,6 +66,15 @@ services:
       GALLERY_ORDER_EMAIL_TO: ${GALLERY_ORDER_EMAIL_TO:-business.sealforge@gmail.com}
       GALLERY_ORDER_EMAIL_FROM: ${GALLERY_ORDER_EMAIL_FROM:-SealForge Gallery <onboarding@resend.dev>}
       NODE_ENV: production
+      # Access-gated partner previews (docs/PREVIEWS.md). Off unless all three are
+      # set: the content bundle is mounted read-only below and never baked into
+      # the image; the secret (32+ characters) and the key hashes live in
+      # /opt/sealforge/.env.
+      SF_PRIVATE_DIR: /srv/private
+      SF_PREVIEW_SECRET: ${SF_PREVIEW_SECRET:-}
+      SF_PREVIEW_KEYS: ${SF_PREVIEW_KEYS:-}
+    volumes:
+      - ${SF_PRIVATE_HOST_DIR:-/opt/sealforge/private}:/srv/private:ro
     depends_on: [coordinator]
     expose: ["3000"]
     restart: unless-stopped
