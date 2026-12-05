@@ -1103,7 +1103,6 @@
 }
 .pv-chipbtn:focus-visible,
 .pv-flip:focus-visible,
-.pv-wall-item:focus-visible,
 .pv-ctl:focus-visible {
   outline: 2px solid var(--pv-secondary);
   outline-offset: 3px;
@@ -1182,102 +1181,274 @@
   background: var(--pv-dark);
   color: var(--pv-paper);
 }
-.pv-wall-track {
-  position: relative;
-  height: var(--track-h, 400vh);
-}
-.pv-wall-stick {
-  position: sticky;
-  top: var(--header-h, 56px);
-  height: calc(100svh - var(--header-h, 56px));
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-.pv-wall-row {
-  display: flex;
-  align-items: center;
-  gap: clamp(28px, 4vw, 64px);
-  padding: 0 var(--pv-gutter);
-  will-change: transform;
-}
 .pv-wall-head {
-  flex: none;
-  width: min(420px, 78vw);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px 40px;
+  flex-wrap: wrap;
 }
-.pv-wall-item {
-  flex: none;
-  position: relative;
-  display: block;
-  text-align: left;
-  cursor: zoom-in;
-}
-.pv-wall-item .fr {
-  padding: 10px;
-  background: color-mix(in oklab, var(--pv-paper) 6%, transparent);
+.pv-views {
+  margin: 0;
+  min-width: 0;
+  display: inline-flex;
+  padding: 4px;
   border: 1px solid var(--pv-line-dark);
-  box-shadow: 0 40px 80px -40px rgb(0 0 0 / 0.8);
-  transition: transform 0.5s var(--ease-out);
+  border-radius: 999px;
 }
-.pv-wall-item:hover .fr {
-  transform: translateY(-6px);
-}
-.pv-wall-item img {
-  display: block;
-  height: min(46svh, 420px);
-  width: auto;
-  max-width: 70vw;
-  object-fit: contain;
-}
-.pv-wall-item .cap {
-  margin-top: 14px;
-  font-size: 14px;
-}
-.pv-wall-item .cap span {
-  display: block;
+.pv-view {
+  position: relative;
+  padding: 9px 18px;
+  border-radius: 999px;
   font-family: var(--pv-mono);
-  font-size: 11px;
-  color: color-mix(in oklab, var(--pv-paper) 55%, transparent);
-  margin-top: 3px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: color-mix(in oklab, var(--pv-paper) 65%, transparent);
+  transition: color 0.25s;
 }
-.pv-spot {
-  pointer-events: none;
+.pv-view[aria-pressed="true"] {
+  color: var(--pv-dark);
+}
+.pv-view-bg {
   position: absolute;
   inset: 0;
+  border-radius: inherit;
+  background: var(--pv-secondary);
+}
+.pv-view-l {
+  position: relative;
+}
+.pv-view:focus-visible {
+  outline: 2px solid var(--pv-secondary);
+  outline-offset: 3px;
+}
+
+/* Salon hang: staggered, drifting columns of framed works. */
+.pv-salon {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
+  gap: clamp(14px, 2.4vw, 40px);
+  align-items: start;
+  padding: 24px var(--pv-gutter) 160px;
+}
+.pv-salon::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
   background: radial-gradient(
-    420px circle at var(--mx, 50%) var(--my, 50%),
-    color-mix(in oklab, var(--pv-secondary) 14%, transparent),
+    560px circle at var(--mx, 50%) var(--my, 30%),
+    color-mix(in oklab, var(--pv-secondary) 13%, transparent),
     transparent 70%
   );
   mix-blend-mode: screen;
+  opacity: var(--lit, 0);
+  transition: opacity 0.6s var(--ease-out);
 }
-.pv-wall-progress {
-  position: absolute;
-  left: var(--pv-gutter);
-  right: var(--pv-gutter);
-  bottom: 28px;
-  height: 1px;
-  background: var(--pv-line-dark);
+.pv-salon-col {
+  display: grid;
+  gap: clamp(22px, 3vw, 48px);
+  will-change: transform;
 }
-.pv-wall-progress i {
+.pv-salon-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  cursor: zoom-in;
+  transition:
+    opacity 0.45s var(--ease-out),
+    filter 0.45s var(--ease-out);
+}
+.pv-salon-item {
+  --rx: 0deg;
+  --ry: 0deg;
+}
+.pv-salon-item .fr {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry));
+  background: color-mix(in oklab, var(--pv-paper) 7%, var(--pv-dark));
+  border: 1px solid var(--pv-line-dark);
+  box-shadow:
+    0 1px 0 color-mix(in oklab, var(--pv-paper) 8%, transparent) inset,
+    0 40px 70px -40px rgb(0 0 0 / 0.85);
+  transition: transform 0.25s ease-out;
+}
+.pv-salon-item .fr::after {
+  content: "";
   position: absolute;
   inset: 0;
-  background: var(--pv-secondary);
-  transform-origin: left;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at var(--gx, 50%) var(--gy, 0%),
+    rgb(255 255 255 / 0.18),
+    transparent 55%
+  );
+  opacity: 0;
+  transition: opacity 0.4s;
 }
-.pv-wall-grid {
-  padding: 0 var(--pv-gutter) 96px;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 28px 18px;
+.pv-salon-item .pic {
+  display: block;
 }
-.pv-wall-grid .pv-wall-item img {
-  height: auto;
+.pv-salon-item img {
+  display: block;
   width: 100%;
-  max-width: none;
-  aspect-ratio: 4 / 5;
-  object-fit: cover;
+  height: auto;
+}
+.pv-salon-item .cap {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  font-size: 13px;
+  color: color-mix(in oklab, var(--pv-paper) 70%, transparent);
+  transition: color 0.3s;
+}
+.pv-salon-item .cap b {
+  font-weight: 400;
+}
+.pv-salon-item .cap span {
+  font-family: var(--pv-mono);
+  font-size: 11px;
+  color: color-mix(in oklab, var(--pv-paper) 45%, transparent);
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .pv-salon:has(.pv-salon-item:hover) .pv-salon-item:not(:hover) {
+    opacity: 0.32;
+    filter: grayscale(0.7);
+  }
+  .pv-salon-item:hover .fr {
+    transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(-6px) scale(1.02);
+  }
+  .pv-salon-item:hover .fr::after {
+    opacity: 1;
+  }
+  .pv-salon-item:hover .cap {
+    color: var(--pv-paper);
+  }
+}
+.pv-salon-item:focus-visible,
+.pv-index-row:focus-visible {
+  outline: 2px solid var(--pv-secondary);
+  outline-offset: 4px;
+}
+
+/* Index: a catalogue list; the hovered work follows the cursor. */
+.pv-index {
+  position: relative;
+  padding: 8px var(--pv-gutter) 140px;
+}
+.pv-index-list {
+  list-style: none;
+  margin: 0 auto;
+  padding: 0;
+  max-width: var(--pv-max, 1240px);
+  columns: 2;
+  column-gap: clamp(24px, 5vw, 80px);
+}
+.pv-index-list li {
+  break-inside: avoid;
+}
+.pv-index-row {
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  align-items: baseline;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--pv-line-dark);
+  text-align: left;
+  cursor: zoom-in;
+  transition:
+    opacity 0.3s,
+    padding 0.35s var(--ease-out);
+}
+.pv-index-row .n,
+.pv-index-row .ct {
+  font-family: var(--pv-mono);
+  font-size: 11px;
+  color: color-mix(in oklab, var(--pv-paper) 45%, transparent);
+}
+.pv-index-row .nm {
+  font-size: clamp(17px, 1.6vw, 22px);
+  font-weight: 300;
+  letter-spacing: -0.01em;
+}
+.pv-index-row .th {
+  display: none;
+}
+.pv-index-row[data-hot="true"] {
+  padding-left: 10px;
+}
+.pv-index-row[data-hot="true"] .nm {
+  color: var(--pv-secondary);
+}
+.pv-index:has(.pv-index-row[data-hot="true"]) .pv-index-row:not([data-hot="true"]) {
+  opacity: 0.45;
+}
+.pv-index-peek {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+.pv-index-peek-in {
+  position: absolute;
+  left: 56px;
+  top: -140px;
+  width: clamp(200px, 20vw, 300px);
+  padding: 10px;
+  background: color-mix(in oklab, var(--pv-paper) 8%, var(--pv-dark));
+  border: 1px solid var(--pv-line-dark);
+  box-shadow: 0 40px 80px -30px rgb(0 0 0 / 0.9);
+}
+.pv-index-peek-in img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+@media (hover: none), (max-width: 860px) {
+  .pv-index-peek {
+    display: none;
+  }
+  .pv-index-list {
+    columns: 1;
+  }
+  .pv-index-row {
+    grid-template-columns: 26px 48px 1fr;
+    align-items: center;
+  }
+  .pv-index-row .th {
+    display: block;
+    width: 48px;
+    height: 48px;
+    overflow: hidden;
+    border: 1px solid var(--pv-line-dark);
+  }
+  .pv-index-row .th img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .pv-index-row .ct {
+    grid-column: 3;
+  }
+  .pv-index-row[data-hot="true"] {
+    padding-left: 0;
+  }
+}
+@media (max-width: 560px) {
+  .pv-salon-item .cap {
+    flex-direction: column;
+    gap: 2px;
+  }
 }
 
 /* ---- Lightbox ---- */
@@ -1522,8 +1693,7 @@
 }
 
 @media (max-width: 560px) {
-  .pv-grid,
-  .pv-wall-grid {
+  .pv-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 20px 12px;
   }

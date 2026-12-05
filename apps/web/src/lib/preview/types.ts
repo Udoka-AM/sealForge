@@ -109,7 +109,7 @@ export type Section =
       rows: Text[][];
     })
   | (Base & { type: "directory"; allLabel: Text })
-  | (Base & { type: "wall"; hint?: Text })
+  | (Base & { type: "wall"; hint?: Text; views?: { salon: Text; index: Text } })
   | (Base & { type: "list"; items: Text[] })
   | (Base & {
       type: "timeline";

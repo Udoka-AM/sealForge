@@ -1,8 +1,17 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, X, ZoomIn } from "lucide-react";
-import { AnimatePresence, m, useReducedMotion, useScroll, useTransform } from "motion/react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  AnimatePresence,
+  m,
+  useMotionValue,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+  useVelocity,
+} from "motion/react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Person, Section } from "@/lib/preview/types";
 import { Img, usePreview } from "./experience";
@@ -10,8 +19,6 @@ import { Img, usePreview } from "./experience";
 type Of<T extends Section["type"]> = Extract<Section, { type: T }>;
 const EASE = [0.22, 1, 0.36, 1] as const;
 const VIEW = { once: true, margin: "0px 0px -12% 0px" } as const;
-/** Vertical scroll per pixel of wall: under 1, the room moves faster than the page. */
-const WALL_PACE = 0.42;
 
 function useAlt() {
   const { t, manifest } = usePreview();
@@ -146,45 +153,76 @@ export function Directory({ s, index }: { s: Of<"directory">; index: number }) {
 
 /* ---------------- Wall (sala): a horizontal gallery driven by vertical scroll ---------------- */
 
+/** Column count for the salon hang at the current width. */
+function useColumns(): number {
+  const [n, setN] = useState(2);
+  useEffect(() => {
+    const qs = [window.matchMedia("(min-width: 1180px)"), window.matchMedia("(min-width: 861px)")];
+    const on = () => setN(qs[0]?.matches ? 4 : qs[1]?.matches ? 3 : 2);
+    on();
+    for (const q of qs) q.addEventListener("change", on);
+    return () => {
+      for (const q of qs) q.removeEventListener("change", on);
+    };
+  }, []);
+  return n;
+}
+
+/** Each column drifts at its own speed while the wall scrolls past (px each way). */
+const DRIFT = [-36, 72, -12, 116] as const;
+/** Staggered column tops, so the hang never reads as a grid. */
+const STEP = [0, 72, 28, 112] as const;
+/** Mat widths cycle so neighbouring frames differ. */
+const MATS = [10, 18, 12, 24, 14] as const;
+
 export function Wall({ s, index }: { s: Of<"wall">; index: number }) {
   const { t, manifest } = usePreview();
   const alt = useAlt();
   const reduce = useReducedMotion();
   const people = manifest.people;
+  const cols = useColumns();
+  const [view, setView] = useState<"salon" | "index">("salon");
   const [open, setOpen] = useState<number | null>(null);
   const opener = useRef<HTMLElement | null>(null);
-  const track = useRef<HTMLElement>(null);
-  const row = useRef<HTMLDivElement>(null);
-  const stick = useRef<HTMLDivElement>(null);
-  const [span, setSpan] = useState(0);
-  const [wide, setWide] = useState(false);
+  const wall = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const q = window.matchMedia("(min-width: 861px)");
-    const on = () => setWide(q.matches);
-    on();
-    q.addEventListener("change", on);
-    return () => q.removeEventListener("change", on);
-  }, []);
-  const pinned = wide && !reduce;
+  // Greedy hang: each work goes on the shortest column, so columns end level.
+  const hang = useMemo(() => {
+    const out: number[][] = Array.from({ length: cols }, () => []);
+    const h = Array.from({ length: cols }, (_, c) => (STEP[c] ?? 0) / 300);
+    people.forEach((p, i) => {
+      let c = 0;
+      for (let k = 1; k < cols; k++) if ((h[k] ?? 0) < (h[c] ?? 0)) c = k;
+      out[c]?.push(i);
+      h[c] = (h[c] ?? 0) + p.work.h / p.work.w + 0.35;
+    });
+    return out;
+  }, [people, cols]);
 
-  useLayoutEffect(() => {
-    if (!pinned) return;
-    const el = row.current;
-    if (!el) return;
-    const measure = () => setSpan(Math.max(0, el.scrollWidth - window.innerWidth));
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    window.addEventListener("resize", measure);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener("resize", measure);
-    };
-  }, [pinned]);
+  const { scrollYProgress } = useScroll({ target: wall, offset: ["start end", "end start"] });
+  const y0 = useTransform(scrollYProgress, [0, 1], [DRIFT[0], -DRIFT[0]]);
+  const y1 = useTransform(scrollYProgress, [0, 1], [DRIFT[1], -DRIFT[1]]);
+  const y2 = useTransform(scrollYProgress, [0, 1], [DRIFT[2], -DRIFT[2]]);
+  const y3 = useTransform(scrollYProgress, [0, 1], [DRIFT[3], -DRIFT[3]]);
+  const drift = [y0, y1, y2, y3];
 
-  const { scrollYProgress } = useScroll({ target: track, offset: ["start start", "end end"] });
-  const x = useTransform(scrollYProgress, [0, 1], [0, -span]);
+  // The hang leans a little with scroll speed, and settles when the page stops.
+  const { scrollY } = useScroll();
+  const speed = useVelocity(scrollY);
+  const skew = useSpring(useTransform(speed, [-3000, 0, 3000], [2.5, 0, -2.5], { clamp: true }), {
+    stiffness: 180,
+    damping: 32,
+  });
+
+  // A warm gallery light follows the cursor across the wall.
+  const light = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== "mouse") return;
+    const el = e.currentTarget;
+    const r = el.getBoundingClientRect();
+    el.style.setProperty("--mx", `${e.clientX - r.left}px`);
+    el.style.setProperty("--my", `${e.clientY - r.top}px`);
+    el.style.setProperty("--lit", "1");
+  };
 
   const show = useCallback((i: number, from: HTMLElement) => {
     opener.current = from;
@@ -195,72 +233,252 @@ export function Wall({ s, index }: { s: Of<"wall">; index: number }) {
     opener.current?.focus();
   }, []);
 
-  const spot = (e: React.PointerEvent<HTMLDivElement>) => {
-    const el = stick.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    el.style.setProperty("--mx", `${e.clientX - r.left}px`);
-    el.style.setProperty("--my", `${e.clientY - r.top}px`);
-  };
-
-  const item = (p: Person, i: number) => (
-    <button
-      key={p.id}
-      type="button"
-      className="pv-wall-item"
-      onClick={(e) => show(i, e.currentTarget)}
-      aria-label={`${t(manifest.ui.zoom)}: ${p.name}`}
-    >
-      <span className="fr" style={{ display: "block" }}>
-        <Img media={p.work} alt={alt.work(p)} />
-      </span>
-      <span className="cap" style={{ display: "block" }}>
-        {p.name}
-        <span>{t(manifest.countries[p.country]) || p.country}</span>
-      </span>
-    </button>
-  );
-
-  const head = (
-    <div className="pv-wall-head">
-      <SectionHead s={{ title: t(s.title), lead: s.lead ? t(s.lead) : undefined }} index={index} />
-      {s.hint ? <p className="pv-note">{t(s.hint)}</p> : null}
-    </div>
-  );
+  const country = (p: Person) => t(manifest.countries[p.country]) || p.country;
+  const labels = s.views
+    ? { salon: t(s.views.salon), index: t(s.views.index) }
+    : { salon: "Wall", index: "Index" };
 
   return (
-    <section
-      ref={track}
-      id={s.id}
-      className="pv-wall pv-sec--dark"
-      aria-label={t(s.title).replaceAll("*", "")}
-    >
-      {pinned ? (
-        <div
-          className="pv-wall-track"
-          style={{ ["--track-h" as string]: `calc(100svh + ${Math.round(span * WALL_PACE)}px)` }}
-        >
-          <div ref={stick} className="pv-wall-stick" onPointerMove={spot}>
-            <m.div ref={row} className="pv-wall-row" style={{ x }}>
-              {head}
-              {people.map(item)}
-            </m.div>
-            <div className="pv-spot" aria-hidden="true" />
-            <div className="pv-wall-progress" aria-hidden="true">
-              <m.i style={{ scaleX: scrollYProgress }} />
-            </div>
+    <section id={s.id} className="pv-wall pv-sec--dark" aria-label={t(s.title).replaceAll("*", "")}>
+      <div className="pv-sec" style={{ paddingBottom: 32 }}>
+        <div className="pv-inner pv-wall-head">
+          <div>
+            <SectionHead
+              s={{ title: t(s.title), lead: s.lead ? t(s.lead) : undefined }}
+              index={index}
+            />
+            {s.hint ? <p className="pv-note">{t(s.hint)}</p> : null}
           </div>
+          <fieldset className="pv-views">
+            <legend className="sr-only">
+              {labels.salon} / {labels.index}
+            </legend>
+            {(["salon", "index"] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                className="pv-view"
+                aria-pressed={view === v}
+                onClick={() => setView(v)}
+              >
+                {view === v ? (
+                  <m.span
+                    layoutId="pv-view"
+                    className="pv-view-bg"
+                    transition={{ duration: 0.35, ease: EASE }}
+                  />
+                ) : null}
+                <span className="pv-view-l">{labels[v]}</span>
+              </button>
+            ))}
+          </fieldset>
         </div>
-      ) : (
-        <>
-          <div className="pv-sec" style={{ paddingBottom: 40 }}>
-            <div className="pv-inner">{head}</div>
-          </div>
-          <div className="pv-wall-grid">{people.map(item)}</div>
-        </>
-      )}
+      </div>
+
+      <div ref={wall}>
+        <AnimatePresence mode="wait" initial={false}>
+          {view === "salon" ? (
+            <m.div
+              key="salon"
+              className="pv-salon"
+              style={{ ["--cols" as string]: cols, skewY: reduce ? 0 : skew }}
+              onPointerMove={light}
+              onPointerLeave={(e) => e.currentTarget.style.setProperty("--lit", "0")}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.35 }}
+            >
+              {hang.map((col, c) => (
+                <m.div
+                  key={c}
+                  className="pv-salon-col"
+                  style={{ y: reduce ? 0 : drift[c], marginTop: STEP[c] ?? 0 }}
+                >
+                  {col.map((i, k) => {
+                    const p = people[i];
+                    return p ? (
+                      <SalonItem
+                        key={p.id}
+                        p={p}
+                        i={i}
+                        order={c * 0.08 + (k % 3) * 0.05}
+                        label={`${t(manifest.ui.zoom)}: ${p.name}`}
+                        alt={alt.work(p)}
+                        place={country(p)}
+                        onOpen={show}
+                      />
+                    ) : null;
+                  })}
+                </m.div>
+              ))}
+            </m.div>
+          ) : (
+            <m.div
+              key="index"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.35 }}
+            >
+              <WorkIndex people={people} country={country} onOpen={show} />
+            </m.div>
+          )}
+        </AnimatePresence>
+      </div>
       <Lightbox people={people} index={open} onIndex={setOpen} onClose={close} />
     </section>
+  );
+}
+
+/** One framed work: it drops onto its nail and swings still, the image is unveiled, and the
+ * frame tilts toward the cursor with a moving glare. */
+function SalonItem({
+  p,
+  i,
+  order,
+  label,
+  alt,
+  place,
+  onOpen,
+}: {
+  p: Person;
+  i: number;
+  order: number;
+  label: string;
+  alt: string;
+  place: string;
+  onOpen: (i: number, from: HTMLElement) => void;
+}) {
+  const reduce = useReducedMotion();
+  const tilt = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (reduce || e.pointerType !== "mouse") return;
+    const el = e.currentTarget;
+    const r = el.getBoundingClientRect();
+    const nx = (e.clientX - r.left) / r.width;
+    const ny = (e.clientY - r.top) / r.height;
+    el.style.setProperty("--ry", `${((nx - 0.5) * 12).toFixed(2)}deg`);
+    el.style.setProperty("--rx", `${((0.5 - ny) * 10).toFixed(2)}deg`);
+    el.style.setProperty("--gx", `${(nx * 100).toFixed(1)}%`);
+    el.style.setProperty("--gy", `${(ny * 100).toFixed(1)}%`);
+  };
+  const rest = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const el = e.currentTarget;
+    el.style.setProperty("--rx", "0deg");
+    el.style.setProperty("--ry", "0deg");
+  };
+  const swing = i % 2 ? 6 : -6;
+  return (
+    <m.button
+      type="button"
+      className="pv-salon-item"
+      onClick={(e) => onOpen(i, e.currentTarget)}
+      onPointerMove={tilt}
+      onPointerLeave={rest}
+      aria-label={label}
+      style={{ transformOrigin: "50% 0%" }}
+      initial={reduce ? { opacity: 0 } : { opacity: 0, y: -70, rotate: swing }}
+      whileInView={{ opacity: 1, y: 0, rotate: 0 }}
+      viewport={{ once: true, margin: "0px 0px -6% 0px" }}
+      transition={
+        reduce
+          ? { duration: 0.4 }
+          : {
+              opacity: { duration: 0.5, delay: order },
+              y: { type: "spring", stiffness: 120, damping: 16, delay: order },
+              rotate: { type: "spring", stiffness: 70, damping: 6, delay: order },
+            }
+      }
+    >
+      <span className="fr" style={{ padding: MATS[i % MATS.length] }}>
+        <m.span
+          className="pic"
+          initial={reduce ? false : { clipPath: "inset(0% 0% 100% 0%)" }}
+          whileInView={{ clipPath: "inset(0% 0% 0% 0%)" }}
+          viewport={{ once: true, margin: "0px 0px -6% 0px" }}
+          transition={{ duration: 1.1, ease: EASE, delay: order + 0.25 }}
+        >
+          <Img media={p.work} alt={alt} />
+        </m.span>
+      </span>
+      <span className="cap">
+        <b>{p.name}</b>
+        <span>{place}</span>
+      </span>
+    </m.button>
+  );
+}
+
+/** A catalogue-style index: every name in one list, the work follows the cursor. */
+function WorkIndex({
+  people,
+  country,
+  onOpen,
+}: {
+  people: Person[];
+  country: (p: Person) => string;
+  onOpen: (i: number, from: HTMLElement) => void;
+}) {
+  const { t, manifest } = usePreview();
+  const alt = useAlt();
+  const reduce = useReducedMotion();
+  const box = useRef<HTMLDivElement>(null);
+  const [hot, setHot] = useState<number | null>(null);
+  const mx = useMotionValue(0);
+  const my = useMotionValue(0);
+  const x = useSpring(mx, { stiffness: 260, damping: 30, mass: 0.6 });
+  const y = useSpring(my, { stiffness: 260, damping: 30, mass: 0.6 });
+
+  const track = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== "mouse") return;
+    const r = box.current?.getBoundingClientRect();
+    if (!r) return;
+    mx.set(e.clientX - r.left);
+    my.set(e.clientY - r.top);
+  };
+  const p = hot === null ? undefined : people[hot];
+
+  return (
+    <div ref={box} className="pv-index" onPointerMove={track} onPointerLeave={() => setHot(null)}>
+      <ol className="pv-index-list">
+        {people.map((q, i) => (
+          <li key={q.id}>
+            <button
+              type="button"
+              className="pv-index-row"
+              data-hot={hot === i ? "true" : undefined}
+              onPointerEnter={(e) => e.pointerType === "mouse" && setHot(i)}
+              onFocus={() => setHot(i)}
+              onClick={(e) => onOpen(i, e.currentTarget)}
+              aria-label={`${t(manifest.ui.zoom)}: ${q.name}`}
+            >
+              <span className="n">{String(i + 1).padStart(2, "0")}</span>
+              <span className="th" aria-hidden="true">
+                <Img media={q.work} alt="" />
+              </span>
+              <span className="nm">{q.name}</span>
+              <span className="ct">{country(q)}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      <m.div className="pv-index-peek" style={{ x, y }} aria-hidden="true">
+        <AnimatePresence mode="popLayout">
+          {p ? (
+            <m.div
+              key={p.id}
+              className="pv-index-peek-in"
+              initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.92, rotate: -2 }}
+              animate={{ opacity: 1, scale: 1, rotate: 0 }}
+              exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+              transition={{ duration: 0.3, ease: EASE }}
+            >
+              <Img media={p.work} alt={alt.work(p)} eager />
+            </m.div>
+          ) : null}
+        </AnimatePresence>
+      </m.div>
+    </div>
   );
 }
 
