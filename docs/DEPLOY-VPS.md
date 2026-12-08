@@ -89,10 +89,12 @@ This is how the site moved off the laptop. Total downtime was about a minute.
 
 `/etc/cron.d/sealforge-backup` runs [scripts/backup.sh](../scripts/backup.sh) at 03:15 UTC through a small wrapper that reads its settings from a root-only file, so no secret sits in the crontab. See [infra/README.md](../infra/README.md#backups-task-56) for what is backed up, the restore drill and a real restore.
 
-Set both of these, or a lost server takes its backups with it:
+Backups must leave the server, or a lost server takes them with it. Set:
 
-- `BACKUP_REMOTE`: an rsync target on another machine.
 - `AGE_RECIPIENT`: an age public key. Keep the private key offline, like `SF_DATA_KEY`.
+- An off-site copy, either or both:
+  - **Pulled** (in use): another machine copies the encrypted files every day with [scripts/offsite-pull.sh](../scripts/offsite-pull.sh) over a key that can only read the backup directory. The server holds no credential for that machine. See [infra/README.md](../infra/README.md#off-site-copy).
+  - **Pushed**: `BACKUP_REMOTE`, an rsync target such as a storage box, which `backup.sh` copies to after each run.
 
 ## A mainnet stack
 

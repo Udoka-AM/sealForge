@@ -24,6 +24,19 @@ ok    refund addresses decrypt (8)
 
 **Not yet drilled:** encryption with `age` and the copy to the Storage Box. Both need the production VM (task 1.3) and will be re-run there before mainnet.
 
+## Off-site copy on the testnet server (#62)
+
+**Date:** 2026-12-08. The hosted testnet stack's nightly backups (`scripts/backup.sh`, age-encrypted, 03:15 UTC) had no copy off the server: `BACKUP_REMOTE` was unset.
+
+| Step | Result |
+|---|---|
+| Pull key | A new ed25519 key on a team member's Mac, allowed on the server only as `rrsync -ro /var/backups/sealforge/` from the Mac's Tailscale address (`infra/README.md`, Off-site copy) |
+| Limits | A shell command with the key: refused (`SSH_ORIGINAL_COMMAND does not run rsync`). An upload with it: refused. The Mac's built-in `openrsync` stalled against `rrsync`; Homebrew rsync 3.5.2 works |
+| First pull | 26 files, 17 MB, in 8 s over Tailscale. The newest dump's SHA-256 matches the server's copy, and every file starts with the age header |
+| Schedule | launchd, daily at 06:00 local (05:00 UTC). Its first run from launchd: `offsite-pull ok: sealforge-20261208T0215Z.dump.age (6 h old), 26 files` |
+
+**Still to do:** the restore drill from the off-site copy (`infra/README.md`, Restore drill). It needs the backup age key and `SF_DATA_KEY`, which only the operator holds offline. Record the run below.
+
 ## Trustee backups (no coordinator)
 
 **Date:** 2026-11-21, local regtest, auction `KBANH7TJZ2` (settled; keystores from before viewing keys were kept).

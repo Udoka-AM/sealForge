@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Daily off-site backup pull on macOS (Mainnet gate #62). Copy to
+  ~/Library/LaunchAgents/auction.sealforge.offsite-pull.plist, replace the
+  REPLACE_* values, then:
+    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/auction.sealforge.offsite-pull.plist
+  A run missed while the Mac sleeps starts when it wakes.
+-->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>auction.sealforge.offsite-pull</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>REPLACE_HOME/sealforge-backups/bin/offsite-pull.sh</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>BACKUP_SOURCE</key>
+    <string>REPLACE_USER@REPLACE_SERVER_TAILSCALE_IP:</string>
+    <key>BACKUP_SSH_KEY</key>
+    <string>REPLACE_HOME/.ssh/sealforge_backup_pull</string>
+    <key>DEST</key>
+    <string>REPLACE_HOME/sealforge-backups/vps</string>
+  </dict>
+  <!-- The server's backup runs at 03:15 UTC. -->
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>6</integer>
+    <key>Minute</key>
+    <integer>0</integer>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>REPLACE_HOME/sealforge-backups/pull.log</string>
+  <key>StandardErrorPath</key>
+  <string>REPLACE_HOME/sealforge-backups/pull.log</string>
+</dict>
+</plist>
