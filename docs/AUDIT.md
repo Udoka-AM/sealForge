@@ -141,4 +141,4 @@ Findings: a private advisory on the repository ([SECURITY.md](../SECURITY.md)), 
 | Findings log | [SECURITY-REVIEW.md](SECURITY-REVIEW.md) |
 | Test inventory | [evidence/test-inventory.md](evidence/test-inventory.md) |
 | Scope, properties and known issues | this document |
-| Open Mainnet gate issues | [Mainnet gate milestone](https://github.com/Udoka-AM/sealForge/milestone/1): #56 independent trustees, #57 this review, #60 upstream FROST ciphersuite, #62 off-site backup drill, #63 browser rescan speed |
+| Open Mainnet gate issues | [Mainnet gate milestone](https://github.com/Udoka-AM/sealForge/milestone/1): #56 independent trustees, #57 this review, #60 upstream FROST ciphersuite, #62 off-site backup drill |
