@@ -12,6 +12,10 @@ All notable changes to sealForge are recorded here. The format follows [Keep a C
 - Access-gated partner previews: private, bilingual pages for partners, shown only to holders of a personal access key (`/access`, `docs/PREVIEWS.md`). The repository holds only the engine. Each preview's content is a bundle mounted read-only into the web container (`SF_PRIVATE_DIR`, `SF_PREVIEW_SECRET`, `SF_PREVIEW_KEYS`), and the feature is off without them. Sessions are signed cookies checked on every request; every preview path is a 404 without one. Large image sets hang as a salon wall (drifting columns, works that swing onto their nails, a cursor light, tilting frames) with a catalogue index view.
 - Trustee onboarding kit (`docs/TRUSTEES.md`): what a trustee does and doesn't, the time it takes at each stage, security practices, the testnet rehearsal before a mainnet auction, and an invitation template (Mainnet gate #56).
 
+### Security
+
+- `serde_json` 1.0.154 → 1.0.157 for RUSTSEC-2026-0649 (a `RawValue` deserialized from a map skipped JSON validation) and RUSTSEC-2026-0650 (deeply nested untrusted input could overflow the stack while parsing a `Value`). The WebAssembly modules are rebuilt with it.
+
 ### Fixed
 
 - Docs and the example auction file still gave the minimum bidding and reveal window as 144 blocks and quoted 75-second block timings. They now match the code: 432 blocks (3 hours at 25-second blocks).
