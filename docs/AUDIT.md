@@ -74,7 +74,7 @@ Recorded here so the review spends its time on what isn't known.
 | Fees use the ZIP 317 marginal fee (5,000 zatoshi) although mainnet is past ZIP 2009's activation; consensus accepts the higher fee | librustzcash's ZIP 2009 support is merged but unreleased; adopting it is #66 |
 | In deposit mode the coordinator and the trustees see bid amounts as they arrive | By design; sealed-reveal mode hides prices until the reveal window (THREAT-MODEL) |
 | Trustee independence is a social property: keys prove who signed, not that three trustees are three organisations | Mainnet gate #56 |
-| Browser rescan speed on mainnet blocks is not yet measured (the CLI's is: [evidence/perf.md](evidence/perf.md)) | #63 |
+| Rescan speed on mainnet blocks: measured, within target. One day of blocks takes 4.0 s in the CLI and 1.8 s in the browser ([evidence/perf.md](evidence/perf.md)) | #63, closed |
 
 The full threat model, with every trust assumption: [THREAT-MODEL.md](THREAT-MODEL.md). Open design questions for reviewers: [docs/site/open-questions.mdx](site/open-questions.mdx).
 
