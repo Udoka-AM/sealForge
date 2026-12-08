@@ -60,8 +60,8 @@ pub struct Settings {
 }
 
 /// The fee buffer a mainnet auction needs before it opens, unless
-/// `SF_MIN_FEE_BUFFER_ZAT` says otherwise: 0.05 ZEC, about 1,000 refund notes
-/// at the ZIP 317 marginal fee (F19).
+/// `SF_MIN_FEE_BUFFER_ZAT` says otherwise: 0.05 ZEC, about 5,000 refund notes
+/// at ZIP 2009's marginal fee of 1,000 zatoshis (F19).
 pub const DEFAULT_MAINNET_FEE_BUFFER_ZAT: u64 = 5_000_000;
 /// The lowest `SF_MIN_FEE_BUFFER_ZAT` allowed on mainnet: 0.01 ZEC.
 pub const MIN_MAINNET_FEE_BUFFER_ZAT: u64 = 1_000_000;

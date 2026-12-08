@@ -71,7 +71,7 @@ Recorded here so the review spends its time on what isn't known.
 | FROST from `reddsa =0.5.2` with `frost-rerandomized =3.0.0`, later than the versions NCC Group audited in 2023; `zcash_keys` built with `unstable-frost` | In scope as used |
 | The trustees' contributions to `sk` travel sealed with X25519 (crypto_box). A party that records them and later has a quantum computer could learn `sk` and `qsk` | The same open issue as draft ZIP 312; relay packages are deleted when key generation completes (THREAT-MODEL known limit 2) |
 | The contributory `sk` follows a draft (zcash/zips#895); there are no upstream test vectors for the ZIP 2005 `use_qsk` derivation | Checked against `orchard` for the shared steps and an independent implementation for the rest (`zip2005.rs` tests) |
-| Fees use the ZIP 317 marginal fee (5,000 zatoshi) although mainnet is past ZIP 2009's activation; consensus accepts the higher fee | librustzcash's ZIP 2009 support is merged but unreleased; adopting it is #66 |
+| Fees after ZIP 2009 | Fixed after the tag (#66): escrow transactions and browser bids pay ZIP 2009's 1,000 zatoshis per action past the reduction height, through a non-standard `zcash_primitives` fee rule until librustzcash releases its own. The trustee checks (frost-zec v0.2.2) bound the fee by that rate, with the old rate accepted with a warning until 1 February 2027. Reviewers of the tag should also read this change |
 | In deposit mode the coordinator and the trustees see bid amounts as they arrive | By design; sealed-reveal mode hides prices until the reveal window (THREAT-MODEL) |
 | Trustee independence is a social property: keys prove who signed, not that three trustees are three organisations | Mainnet gate #56 |
 | Rescan speed on mainnet blocks: measured, within target. One day of blocks takes 4.0 s in the CLI and 1.8 s in the browser ([evidence/perf.md](evidence/perf.md)) | #63, closed |
@@ -141,4 +141,4 @@ Findings: a private advisory on the repository ([SECURITY.md](../SECURITY.md)), 
 | Findings log | [SECURITY-REVIEW.md](SECURITY-REVIEW.md) |
 | Test inventory | [evidence/test-inventory.md](evidence/test-inventory.md) |
 | Scope, properties and known issues | this document |
-| Open Mainnet gate issues | [Mainnet gate milestone](https://github.com/Udoka-AM/sealForge/milestone/1): #56 independent trustees, #57 this review, #60 upstream FROST ciphersuite, #62 off-site backup drill, #63 browser rescan speed, #66 ZIP 2009 fees |
+| Open Mainnet gate issues | [Mainnet gate milestone](https://github.com/Udoka-AM/sealForge/milestone/1): #56 independent trustees, #57 this review, #60 upstream FROST ciphersuite, #62 off-site backup drill, #63 browser rescan speed |

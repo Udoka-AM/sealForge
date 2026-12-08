@@ -32,13 +32,17 @@ use zcash_client_backend::{
         },
         InputSource, WalletCommitmentTrees, WalletRead,
     },
-    fees::{standard::MultiOutputChangeStrategy, DustOutputPolicy, SplitPolicy, StandardFeeRule},
+    fees::{zip317::MultiOutputChangeStrategy, DustOutputPolicy, SplitPolicy},
     proposal::Proposal,
     proto::service::RawTransaction,
     util::SystemClock,
     wallet::OvkPolicy,
 };
-use zcash_primitives::transaction::builder::BundlePadding;
+use zcash_primitives::transaction::{
+    builder::BundlePadding,
+    fees::zip317::{FeeRule, P2PKH_STANDARD_INPUT_SIZE, P2PKH_STANDARD_OUTPUT_SIZE},
+};
+use zcash_protocol::consensus::{NetworkType, Parameters};
 use zcash_protocol::{
     memo::{Memo, MemoBytes},
     value::Zatoshis,
@@ -98,7 +102,19 @@ impl From<SignError> for anyhow::Error {
     }
 }
 
-type EscrowProposal = Proposal<StandardFeeRule, <Db as InputSource>::NoteRef>;
+type EscrowProposal = Proposal<FeeRule, <Db as InputSource>::NoteRef>;
+
+/// ZIP 317's fee rule at `marginal_fee` zatoshis per logical action: 5,000, or
+/// 1,000 from ZIP 2009's reduction height (`sealforge_core::zip317`).
+fn fee_rule(marginal_fee: u64) -> FeeRule {
+    FeeRule::non_standard(
+        Zatoshis::const_from_u64(marginal_fee),
+        sealforge_core::zip317::GRACE_ACTIONS,
+        P2PKH_STANDARD_INPUT_SIZE,
+        P2PKH_STANDARD_OUTPUT_SIZE,
+    )
+    .expect("the standard P2PKH sizes are non-zero")
+}
 
 /// Most escrow notes one transaction may spend. ZIP 218 limits Orchard and
 /// Ironwood actions to 330 per block, shared by every transaction in it, and a
@@ -172,9 +188,9 @@ pub fn oldest_notes_target(notes: &[(u64, u64)], max_notes: usize, fee: u64) -> 
 }
 
 /// ZIP-317 fee for a transaction spending `notes` escrow notes into at most two
-/// outputs: 5,000 zat per logical action, at least two.
-pub fn sweep_fee(notes: usize) -> u64 {
-    5_000 * notes.max(2) as u64
+/// outputs: `marginal_fee` per logical action, at least two.
+pub fn sweep_fee(notes: usize, marginal_fee: u64) -> u64 {
+    sealforge_core::zip317::conventional_fee(marginal_fee, notes)
 }
 
 enum ProposeFail {
@@ -214,6 +230,25 @@ impl EscrowWallet {
             .ok_or_else(|| anyhow!("escrow wallet has no account"))
     }
 
+    /// ZIP 317's marginal fee for a transaction proposed now: its target height
+    /// is the block after the wallet's chain tip, as `propose_transfer` takes it.
+    pub fn marginal_fee(&self) -> anyhow::Result<u64> {
+        let tip = self
+            .db()
+            .chain_height()
+            .map_err(|e| anyhow!("{e:?}"))?
+            .ok_or_else(|| anyhow!("wallet not synced"))?;
+        let network = match self.params().network_type() {
+            NetworkType::Main => "main",
+            NetworkType::Test => "test",
+            NetworkType::Regtest => "regtest",
+        };
+        Ok(sealforge_core::zip317::marginal_fee(
+            sealforge_core::zip317::reduction_height(network),
+            u32::from(tip) + 1,
+        ))
+    }
+
     fn propose(&mut self, outputs: &[PaymentOut]) -> Result<EscrowProposal, ProposeFail> {
         let payments = outputs
             .iter()
@@ -235,7 +270,7 @@ impl EscrowWallet {
             .collect::<anyhow::Result<Vec<_>>>()?;
         let request = TransactionRequest::new(payments).map_err(|e| anyhow!("request: {e:?}"))?;
         let change = MultiOutputChangeStrategy::new(
-            StandardFeeRule::Zip317,
+            fee_rule(self.marginal_fee()?),
             None,
             ShieldedPool::Ironwood,
             DustOutputPolicy::default(),
@@ -363,7 +398,8 @@ impl EscrowWallet {
         };
         // Everything: the fee depends on the notes selected, so learn it from
         // the shortfall the proposal reports.
-        let mut fee = sweep_fee(2);
+        let marginal = self.marginal_fee()?;
+        let mut fee = sweep_fee(2, marginal);
         let mut full = None;
         for _ in 0..5 {
             let total = available
@@ -379,7 +415,7 @@ impl EscrowWallet {
                     break;
                 }
                 Err(ProposeFail::Insufficient { required, .. }) => {
-                    fee = required.saturating_sub(total).max(fee + 5_000);
+                    fee = required.saturating_sub(total).max(fee + marginal);
                 }
                 Err(ProposeFail::Other(e)) => return Err(e),
             }
@@ -400,7 +436,7 @@ impl EscrowWallet {
         // Too many notes for one transaction: send what the oldest `max_notes`
         // hold. The wallet spends oldest first, so a target just under their
         // total selects exactly those. Anything to keep stays in the newer notes.
-        let mut fee = sweep_fee(max_notes);
+        let mut fee = sweep_fee(max_notes, marginal);
         for _ in 0..10 {
             let (target, _) = oldest_notes_target(&notes, max_notes, fee);
             let total = target.min(available.saturating_sub(keep_zat + fee));
@@ -424,10 +460,10 @@ impl EscrowWallet {
                         });
                     }
                     // The fee ran past the oldest notes' total: leave more room.
-                    fee += 5_000 * (spent - max_notes) as u64;
+                    fee += marginal * (spent - max_notes) as u64;
                 }
                 Err(ProposeFail::Insufficient { required, .. }) => {
-                    fee = required.saturating_sub(total).max(fee + 5_000);
+                    fee = required.saturating_sub(total).max(fee + marginal);
                 }
                 Err(ProposeFail::Other(e)) => return Err(e),
             }
@@ -628,7 +664,7 @@ mod tests {
     fn the_target_covers_exactly_the_oldest_notes() {
         // Positions out of order on purpose: selection is by age, not input order.
         let notes = [(7, 300_000), (2, 100_000), (5, 200_000), (9, 400_000)];
-        let fee = sweep_fee(2);
+        let fee = sweep_fee(2, 5_000);
         assert_eq!(oldest_notes_target(&notes, 2, fee), (300_000 - fee, 2));
         assert_eq!(oldest_notes_target(&notes, 10, fee), (1_000_000 - fee, 4));
         // Notes worth less than the fee leave nothing to send.
@@ -641,8 +677,10 @@ mod tests {
 
     #[test]
     fn fees_follow_zip_317() {
-        assert_eq!(sweep_fee(0), 10_000);
-        assert_eq!(sweep_fee(1), 10_000);
-        assert_eq!(sweep_fee(MAX_NOTES_PER_TX), 500_000);
+        assert_eq!(sweep_fee(0, 5_000), 10_000);
+        assert_eq!(sweep_fee(1, 5_000), 10_000);
+        assert_eq!(sweep_fee(MAX_NOTES_PER_TX, 5_000), 500_000);
+        assert_eq!(sweep_fee(1, 1_000), 2_000);
+        assert_eq!(sweep_fee(MAX_NOTES_PER_TX, 1_000), 100_000);
     }
 }

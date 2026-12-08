@@ -1,10 +1,10 @@
 {
   "crate": "sealforge-wallet",
   "version": "0.2.0-rc.1",
-  "git_commit": "5152e469346abcb2741ef88e070e36829af0cc66",
+  "git_commit": "97c182fcafa05536feebab8393376f0d875d121c",
   "source_dirty": false,
   "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)",
   "clang": "Debian clang version 19.1.7 (3+b1)",
   "wasm_bindgen": "0.2.129",
-  "wasm_sha256": "a2eb4bfa77d80e1723546b6173e7197a807c6a258933805088ce192cfb2f0b8f"
+  "wasm_sha256": "ef208978c81cab185e2db09dd0022852eb186edcc44049265e7411f06bcecf84"
 }
