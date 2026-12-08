@@ -1,7 +1,7 @@
 {
   "crate": "sealforge-scan",
   "version": "0.2.0-rc.1",
-  "git_commit": "5152e469346abcb2741ef88e070e36829af0cc66",
+  "git_commit": "cf794a545659656aa078bd920dde91466e8c1b54",
   "source_dirty": false,
   "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)",
   "clang": "Debian clang version 19.1.7 (3+b1)",
