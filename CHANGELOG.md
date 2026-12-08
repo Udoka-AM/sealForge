@@ -12,6 +12,11 @@ All notable changes to sealForge are recorded here. The format follows [Keep a C
 - Access-gated partner previews: private, bilingual pages for partners, shown only to holders of a personal access key (`/access`, `docs/PREVIEWS.md`). The repository holds only the engine. Each preview's content is a bundle mounted read-only into the web container (`SF_PRIVATE_DIR`, `SF_PREVIEW_SECRET`, `SF_PREVIEW_KEYS`), and the feature is off without them. Sessions are signed cookies checked on every request; every preview path is a 404 without one. Large image sets hang as a salon wall (drifting columns, works that swing onto their nails, a cursor light, tilting frames) with a catalogue index view.
 - Trustee onboarding kit (`docs/TRUSTEES.md`): what a trustee does and doesn't, the time it takes at each stage, security practices, the testnet rehearsal before a mainnet auction, and an invitation template (Mainnet gate #56).
 
+### Changed
+
+- Fees follow ZIP 2009 (#66): from block 3,590,000 on Mainnet and 4,465,026 on Testnet, escrow refunds, payouts and consolidations, and bids from the browser wallet, pay 1,000 zatoshis per logical action instead of 5,000 (a two-action refund: 0.00002 ZEC instead of 0.0001). The rate is chosen by the transaction's target height (`sealforge_core::zip317`); regtest keeps the old rate. Recent blocks show both networks mining transactions at the new rate (`docs/evidence/zip2009-fees.md`).
+- Trustee checks re-vendored from frost-zec v0.2.2 (was `c417ced`): a fee is bounded by ZIP 2009's rate for a transaction that can still be mined after the reduction height. Until 1 February 2027 a fee up to the old rate passes with a warning, for coordinators that are not updated; from then on it is refused. Also newer chain checkpoints for the expiry bound, and the upstreamed form of the zero-change rule.
+
 ### Security
 
 - `serde_json` 1.0.154 → 1.0.157 for RUSTSEC-2026-0649 (a `RawValue` deserialized from a map skipped JSON validation) and RUSTSEC-2026-0650 (deeply nested untrusted input could overflow the stack while parsing a `Value`). The WebAssembly modules are rebuilt with it.

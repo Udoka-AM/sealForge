@@ -1,5 +1,5 @@
 // Vendored from frost-zec (https://github.com/OpenPGP-Wallet/frost-zec) at commit
-// c417ced, MIT License, Copyright (c) 2026 Khadim. See ../../LICENSE-frost-zec.
+// 2bdcc98 (v0.2.2), MIT License, Copyright (c) 2026 Khadim. See ../../LICENSE-frost-zec.
 // Kept as close to upstream as possible so the shared signer checks (frost-zec
 // spec § 6) and tamper cases (§ 8.2, frost-zec#7) stay comparable. Local
 // changes are marked "sealForge:".
@@ -31,15 +31,33 @@ use zcash_protocol::PoolType;
 use super::keys;
 use super::pczt_io::TxError;
 
-/// Above this fee the co-signer warns (ZIP 317 fees are normally 0.0001 to
-/// 0.0003 ZEC for a few actions).
+/// Above this fee the co-signer warns (since ZIP 2009, ZIP 317's fee is
+/// 0.00002 ZEC for two actions and 0.00001 for each one more).
 const HIGH_FEE: u64 = 100_000;
 
-/// ZIP 317's marginal fee per logical action, in zatoshis. ZIP 2009 (Proposed)
-/// lowers it to 1,000 from block 3,590,000 on Mainnet and 4,465,026 on testnet.
-/// The co-signer sees no chain, so it accepts any fee up to the old rate for
-/// the actions a payment needs: both rates pass around that height.
-const MAX_MARGINAL_FEE: u64 = 5_000;
+/// ZIP 317's marginal fee per logical action, in zatoshis, since ZIP 2009
+/// lowered it, and the fee it replaced.
+const MARGINAL_FEE: u64 = 1_000;
+const EARLIER_MARGINAL_FEE: u64 = 5_000;
+
+/// The height from which ZIP 2009's fee applies on each network (its
+/// `FEE_REDUCTION_HEIGHT`). Both chains are past it: the checkpoints below are
+/// later blocks. The co-signer sees no chain, but a transaction it signs can
+/// only be mined from now on, so the lower fee is the one that applies, unless
+/// the transaction expires before that height and can no longer be mined.
+/// Regtest has no such height: the earlier fee stays its bound.
+const FEE_REDUCTION_HEIGHTS: [(NetworkType, u32); 2] = [
+    (NetworkType::Main, 3_590_000),
+    (NetworkType::Test, 4_465_026),
+];
+
+/// 1 February 2027, 00:00 UTC. Until then a fee up to the earlier rate passes
+/// with a warning, for coordinators that are not updated: zcash_primitives'
+/// standard rule charged 5,000 at every height until librustzcash#3283, merged
+/// on 2026-11-26. From then on such a fee is refused. A clock set earlier only
+/// keeps the warning; it never moves funds.
+const EARLIER_FEE_REFUSED_FROM: u64 = 1_801_440_000;
+const EARLIER_FEE_REFUSED_ON: &str = "1 February 2027";
 
 /// ZIP 317's grace actions: a bundle is padded to at least two actions.
 const GRACE_ACTIONS: usize = 2;
@@ -49,13 +67,18 @@ const GRACE_ACTIONS: usize = 2;
 /// this computer's clock, the co-signer bounds the current height from above.
 ///
 /// The target spacing is 25 seconds since NU7 (ZIP 218). Mainnet keeps to it
-/// (25.0 s on average from 2026-11-09 to 2026-11-12), so 20 s leaves room. Testnet
-/// runs faster (about 18 s on 2026-11-12), so it is counted at 10 s.
+/// (25.0 s on average from 2026-11-25 to 2026-12-05), so 20 s leaves room. Testnet
+/// has run faster (about 18 s on 2026-11-12; 23.2 s on average from then to
+/// 2026-12-05), so it is counted at 10 s.
+///
+/// The bound loosens as a checkpoint ages: every day adds the blocks of a fifth
+/// of a day on Mainnet, and about half a day on testnet, to how far an expiry
+/// may lie. Refresh both at each release (CONTRIBUTING.md).
 const CHECKPOINTS: [(NetworkType, u32, u64, u64); 2] = [
-    // 2026-11-10 15:39:24 UTC
-    (NetworkType::Main, 3_558_933, 1_794_325_164, 20),
-    // 2026-11-12 16:49:09 UTC
-    (NetworkType::Test, 4_612_900, 1_794_502_149, 10),
+    // 2026-12-05 00:24:01 UTC
+    (NetworkType::Main, 3_643_100, 1_796_430_241, 20),
+    // 2026-12-05 00:00:04 UTC
+    (NetworkType::Test, 4_696_000, 1_796_428_804, 10),
 ];
 
 /// The target spacing since NU7, to say roughly when the expiry falls. Shown on
@@ -299,6 +322,15 @@ fn pre_authorization(
     ))
 }
 
+/// Whether ZIP 2009's fee applies to a transaction that expires at
+/// `expiry_height` (0: never): it can still be mined at or after the fee
+/// reduction height of its network.
+fn fee_is_reduced(expiry_height: u32, network: NetworkType) -> bool {
+    FEE_REDUCTION_HEIGHTS
+        .iter()
+        .any(|&(net, height)| net == network && (expiry_height == 0 || expiry_height >= height))
+}
+
 /// A rough duration, for the expiry warning.
 fn duration(secs: u64) -> String {
     match secs {
@@ -365,9 +397,10 @@ pub fn analyze_at(
     let mut actions = 0usize;
     let mut valued_spends = 0usize;
     let mut valued_outputs = 0usize;
-    // Zero-value notes back to the group itself: the wallet's change output
-    // when the change is exactly zero (see the action count below).
-    let mut own_zero_outputs = 0usize;
+    // Outputs back to the group's change address: with value, and of value
+    // zero (checked to be the group's own notes).
+    let mut valued_changes = 0usize;
+    let mut zero_changes = 0usize;
 
     if *pczt.global().tx_version() == V6_TX_VERSION {
         warnings.push(pre_authorization(
@@ -449,8 +482,10 @@ pub fn analyze_at(
                 // padding cannot be read by anyone; one the coordinator added
                 // and encrypted to the group's outgoing key can, and it would
                 // land on chain with a recipient and memo nobody was shown. One
-                // encrypted without that key cannot be told from padding: the
-                // action count below leaves no room for more than the padding.
+                // encrypted without that key cannot be told from padding,
+                // unless the group can decrypt it as its own change: the action
+                // count below leaves no room for more than the padding and
+                // that change.
                 let recovered = action
                     .recover_output_with_ovk(&external_ovk, bundle_version)
                     .and_then(|found| match found {
@@ -459,13 +494,16 @@ pub fn analyze_at(
                     })
                     .map_err(|e| refuse(&format!("action {index}: note encryption"), &e))?;
                 if let Some((_, address, memo)) = recovered {
-                    if fvk.scope_for_address(&address).is_none() {
+                    let scope = fvk.scope_for_address(&address);
+                    if scope.is_none() {
                         return Err(TxError::Refused(format!(
                             "action {index}: a zero-value note to another address, with a memo \
                              the user would not be shown"
                         )));
                     }
-                    own_zero_outputs += 1;
+                    if scope == Some(Scope::Internal) {
+                        zero_changes += 1;
+                    }
                     lines.push(format!(
                         "send 0 {} to this group's own address",
                         unit(network)
@@ -475,26 +513,20 @@ pub fn analyze_at(
                     .recipient()
                     .filter(|r| fvk.scope_for_address(r) == Some(Scope::Internal))
                 {
-                    // Zero change: the wallet encrypts change with no outgoing
-                    // key, so it is read back with the group's internal
-                    // incoming key, as valued change is below.
-                    let (note, address, memo) = action
+                    // zcash_client_backend's change when the payments and the
+                    // fee use up the spent notes exactly: value zero, and with
+                    // `OvkPolicy::Sender` no outgoing key. The group decrypts
+                    // it with its incoming viewing key, as its wallet will.
+                    let found = action
                         .decrypt_output_with_ivk(&internal_ivk, bundle_version)
-                        .map_err(|e| refuse(&format!("action {index}: note encryption"), &e))?
-                        .ok_or_else(|| {
-                            TxError::Refused(format!(
-                                "action {index}: a zero-value note to this group that it \
-                                 cannot decrypt"
-                            ))
-                        })?;
-                    if address != recipient || note.value().inner() != 0 {
-                        return Err(TxError::Refused(format!(
-                            "action {index}: the encrypted note differs from the one described"
-                        )));
+                        .map_err(|e| refuse(&format!("action {index}: note encryption"), &e))?;
+                    // sealForge: written without a let chain (edition 2021).
+                    if let Some((note, address, _)) = found {
+                        if address == recipient && note.value().inner() == 0 {
+                            zero_changes += 1;
+                            lines.push(format!("change 0 {} back to this group", unit(network)));
+                        }
                     }
-                    own_zero_outputs += 1;
-                    lines.push(format!("change 0 {} back to this group", unit(network)));
-                    lines.push(format!("    {}", describe_memo(&memo)));
                 }
             } else {
                 valued_outputs += 1;
@@ -544,6 +576,7 @@ pub fn analyze_at(
                 }
                 match scope {
                     Some(Scope::Internal) => {
+                        valued_changes += 1;
                         add(&mut change, output_value)?;
                         lines.push(format!(
                             "change {} back to this group",
@@ -605,15 +638,15 @@ pub fn analyze_at(
     // splits the change: the co-signer does not know which notes a payment
     // should spend.
     //
-    // One exception: when a payment leaves exactly zero change, the standard
-    // wallet (zcash_client_backend) still adds a zero-value change note to the
-    // sender, so that the number of payees and their sum don't give away the
-    // inputs. With one payee that note fits in the padding; with two (a payout
-    // and its protocol fee) it is a third action. One such note, readable and
-    // sent to this group's own address, is allowed; it costs at most one
-    // action's fee. Any more is padding.
+    // One zero-value output is needed too: when the payments and the fee use
+    // up the spent notes exactly, zcash_client_backend still adds a change
+    // output of value zero, so that the number of outputs does not tell
+    // (fees/common.rs in 0.25). It counts only once, only when the group
+    // decrypted it as its own change, and only in place of a change with
+    // value, never next to one.
+    let zero_change_slot = usize::from(zero_changes > 0 && valued_changes == 0);
     let needed = valued_spends
-        .max(valued_outputs + own_zero_outputs.min(1))
+        .max(valued_outputs + zero_change_slot)
         .max(GRACE_ACTIONS);
     if actions > needed {
         return Err(format!(
@@ -622,14 +655,36 @@ pub fn analyze_at(
         )
         .into());
     }
-    let max_fee = MAX_MARGINAL_FEE * needed as u64;
+    // ZIP 2009 lowered the rate. For a transaction it applies to, a fee up to
+    // the earlier rate is still what a coordinator that was not updated pays:
+    // it passes with a warning until a set date, and is refused from then on.
+    let asked = MARGINAL_FEE * needed as u64;
+    let earlier = EARLIER_MARGINAL_FEE * needed as u64;
+    let reduced = fee_is_reduced(*pczt.global().expiry_height(), network);
+    let required = reduced && now >= EARLIER_FEE_REFUSED_FROM;
+    let max_fee = if required { asked } else { earlier };
     if fee > max_fee {
+        let since = if required {
+            " since ZIP 2009 lowered it: a coordinator that still charges the earlier rate \
+             needs an update"
+        } else {
+            ""
+        };
         return Err(format!(
-            "the fee ({}) is more than ZIP 317 asks for {needed} actions ({})",
+            "the fee ({}) is more than ZIP 317 asks for {needed} actions ({}){since}",
             amount(fee, network),
             amount(max_fee, network)
         )
         .into());
+    }
+    if reduced && fee > asked {
+        warnings.push(format!(
+            "the fee ({}) is more than ZIP 317 asks for {needed} actions since ZIP 2009 lowered \
+             it ({}): the coordinator may still charge the earlier rate and need an update. From \
+             {EARLIER_FEE_REFUSED_ON} this co-signer refuses such a fee",
+            amount(fee, network),
+            amount(asked, network)
+        ));
     }
     if fee > HIGH_FEE {
         warnings.push(format!("high fee: {}", amount(fee, network)));
@@ -699,4 +754,37 @@ pub fn describe_memo(memo: &[u8; 512]) -> String {
 }
 
 // sealForge: upstream unit tests removed (they use upstream fixtures); the
-// shared tamper cases in tests/tamper_vectors.rs cover these checks.
+// shared tamper cases in tests/tamper_vectors.rs cover these checks. The fee
+// rule's own tests are kept: they need no fixtures.
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The fee rule counts on both chains being past ZIP 2009's fee reduction
+    /// height. The checkpoints are blocks of each chain: none may be earlier.
+    #[test]
+    fn the_checkpoints_are_past_the_fee_reduction() {
+        for (network, reduction) in FEE_REDUCTION_HEIGHTS {
+            let (_, checkpoint, ..) = CHECKPOINTS
+                .into_iter()
+                .find(|(net, ..)| *net == network)
+                .unwrap();
+            assert!(checkpoint >= reduction, "{network:?}");
+        }
+        // 1 February 2027 is 20,850 days after 1 January 1970.
+        assert_eq!(EARLIER_FEE_REFUSED_FROM, 20_850 * 86_400);
+    }
+
+    /// ZIP 2009's fee applies to a transaction that can still be mined at or
+    /// after the reduction height; regtest has none.
+    #[test]
+    fn the_lower_fee_applies_from_the_reduction_height() {
+        for (network, reduction) in FEE_REDUCTION_HEIGHTS {
+            assert!(!fee_is_reduced(reduction - 1, network));
+            assert!(fee_is_reduced(reduction, network));
+            assert!(fee_is_reduced(0, network));
+        }
+        assert!(!fee_is_reduced(0, NetworkType::Regtest));
+        assert!(!fee_is_reduced(499_999_999, NetworkType::Regtest));
+    }
+}

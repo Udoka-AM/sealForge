@@ -1,5 +1,5 @@
 // Vendored from frost-zec (https://github.com/OpenPGP-Wallet/frost-zec) at commit
-// c417ced, MIT License, Copyright (c) 2026 Khadim. See ../../LICENSE-frost-zec.
+// 2bdcc98 (v0.2.2), MIT License, Copyright (c) 2026 Khadim. See ../../LICENSE-frost-zec.
 // Kept as close to upstream as possible so the shared signer checks (frost-zec
 // spec § 6) and tamper cases (§ 8.2, frost-zec#7) stay comparable. Local
 // changes are marked "sealForge:".

@@ -19,10 +19,10 @@ use serde::{Deserialize, Serialize};
 use zcash_keys::address::Address;
 use zcash_primitives::transaction::{
     builder::{BuildConfig, Builder, BundlePadding},
-    fees::zip317::FeeRule,
+    fees::zip317::{FeeRule, P2PKH_STANDARD_INPUT_SIZE, P2PKH_STANDARD_OUTPUT_SIZE},
 };
 use zcash_protocol::{
-    consensus::BlockHeight,
+    consensus::{BlockHeight, NetworkType, Parameters},
     memo::{Memo, MemoBytes},
     value::Zatoshis,
 };
@@ -84,6 +84,25 @@ fn rng() -> UnwrapErr<SysRng> {
 }
 
 impl Wallet {
+    /// ZIP 317's fee rule for a transaction targeting `target`: 5,000 zatoshis
+    /// per logical action, or 1,000 from ZIP 2009's reduction height, as the
+    /// escrow's own transactions (`sealforge_core::zip317`).
+    fn fee_rule(&self, target: BlockHeight) -> FeeRule {
+        use sealforge_core::zip317::{marginal_fee, reduction_height, GRACE_ACTIONS};
+        let network = match self.keys.params().network_type() {
+            NetworkType::Main => "main",
+            NetworkType::Test => "test",
+            NetworkType::Regtest => "regtest",
+        };
+        FeeRule::non_standard(
+            Zatoshis::const_from_u64(marginal_fee(reduction_height(network), u32::from(target))),
+            GRACE_ACTIONS,
+            P2PKH_STANDARD_INPUT_SIZE,
+            P2PKH_STANDARD_OUTPUT_SIZE,
+        )
+        .expect("the standard P2PKH sizes are non-zero")
+    }
+
     fn builder(&self, target: BlockHeight) -> BuilderOf {
         Builder::new(
             self.keys.params(),
@@ -119,7 +138,7 @@ impl Wallet {
             b.add_ironwood_output::<()>(None, addr, Zatoshis::ZERO, MemoBytes::empty())
                 .map_err(|e| format!("{e:?}"))?;
         }
-        b.get_fee(&FeeRule::standard())
+        b.get_fee(&self.fee_rule(target))
             .map(u64::from)
             .map_err(|e| format!("fee: {e:?}"))
     }
@@ -229,7 +248,7 @@ impl Wallet {
             .map_err(|e| format!("adding change: {e:?}"))?;
 
         let result = builder
-            .build_for_pczt(rng(), &FeeRule::standard())
+            .build_for_pczt(rng(), &self.fee_rule(target))
             .map_err(|e| format!("building: {e:?}"))?;
         let spend_indices: Vec<usize> = (0..chosen.len())
             .map(|i| {
