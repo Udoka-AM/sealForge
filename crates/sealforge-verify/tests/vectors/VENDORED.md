@@ -1,7 +1,8 @@
 # Shared tamper cases (vendored)
 
-`tamper/` is copied unchanged from frost-zec at commit `c417ced`
-(<https://github.com/OpenPGP-Wallet/frost-zec/tree/c417ced/vectors/tamper>),
+`tamper/` is copied unchanged from frost-zec at commit `2bdcc98` (v0.2.2;
+the cases are unchanged since `c417ced`)
+(<https://github.com/OpenPGP-Wallet/frost-zec/tree/2bdcc98/vectors/tamper>),
 MIT License, Copyright (c) 2026 Khadim. The format is frost-zec spec § 8.2;
 the refusal classes are in `tamper/classes.md`.
 
