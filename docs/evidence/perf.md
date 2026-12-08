@@ -22,8 +22,16 @@ Mainnet now carries real Orchard and Ironwood traffic, so the auditor's rescan w
 
 Target: under 15 s for 3,500 blocks. A one-day auction range takes 4 s, mostly download; even the busiest days measured take under 6 s for 13,000 blocks. Mainnet produced 3,451 blocks in the 24 hours before the run, confirming the 25-second spacing since NU7.
 
-Still to measure: the browser rescan (WebAssembly) on the same ranges, through a mainnet gRPC-web endpoint (the mainnet stack's own Envoy).
+### In the browser (2026-12-08)
+
+The same ranges, scanned by the browser Audit page's WebAssembly scanner (`apps/web/public/scanner`, built from `sealforge-scan`) in Chromium 156 on the same laptop. A minimal page streamed `GetBlockRange` over gRPC-web through Envoy, run locally with the repository's `infra/envoy-tls.yaml` and pointed at `zec.rocks`, and passed each block to `Scanner.scan_block`, as `apps/web/src/lib/scanner.ts` does. The key was a fresh random mainnet escrow viewing key. Best of two runs:
+
+| Range | Blocks | Total (download and decrypt) | Trial decryption |
+|---|---|---|---|
+| 3,625,000 to 3,628,455 | 3,456 | **1.8 s** | 1.4 s |
+| 3,363,000 to 3,376,000 | 13,001 | **11.6 s** | 10.5 s |
+
+Target: under 60 s for 3,500 blocks in the browser. A one-day auction range takes about 2 s. The browser's trial decryption is about twice the CLI's per action, but the stream is faster, because a local Envoy keeps one HTTP/2 connection open. On the hosted site the blocks travel through Cloudflare and the stack's own Envoy, which adds latency to the download, not to the decryption.
 
 Not yet measured, because they need the hosted testnet stack (task 1.3):
-- **Browser rescan (WASM) on real blocks.** On regtest it took 252 ms for 205 blocks (`docs/evidence/audit-rescan.md`). The 3,500-block testnet target (< 60 s) needs the hosted node.
 - **LCP on 4G.** Needs Lighthouse against the deployed site.
