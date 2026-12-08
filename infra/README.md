@@ -86,6 +86,8 @@ command="/usr/bin/rrsync -ro /var/backups/sealforge/",restrict,from="<off-site m
 
 The script copies only `*.age` files, refuses any file without an age header, never deletes a copy because the server pruned it, keeps 90 days, and exits non-zero (with a desktop notification on macOS) when the newest dump is more than 36 hours old. On macOS it runs daily from launchd ([infra/launchd/offsite-pull.plist](launchd/offsite-pull.plist)); a run missed while the machine sleeps starts on wake. Its log is `~/sealforge-backups/pull.log` and the time of the last good run is in `<DEST>/.last-ok`. macOS ships `openrsync`, which stalls against `rrsync`: install rsync from Homebrew.
 
+A manual snapshot taken before a risky change (a migration, a retention run) is encrypted the same way, never left as a plain dump: `tar -cf - <dir> | age -r "$AGE_RECIPIENT" -o /var/backups/sealforge/snapshot-<what>-<stamp>.tar.age`. The nightly pruning on the server and the 90-day pruning off-site both match only `sealforge-*`, so snapshots stay until someone removes them.
+
 To add a paid storage box later, set `BACKUP_REMOTE` on the server as well. The pulled copy stays useful as the one the server can't reach.
 
 ### Restore drill (monthly, and before mainnet)
