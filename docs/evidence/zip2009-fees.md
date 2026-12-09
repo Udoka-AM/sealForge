@@ -31,6 +31,16 @@ Both networks relay and mine transactions at ZIP 2009's rate. Many wallets still
 - The browser wallet (`sealforge-wallet::pay`) builds bids the same way.
 - Trustees (frost-zec v0.2.2 in `sealforge-verify`) bound the fee by ZIP 2009's rate for any transaction that can still be mined after the reduction height. Until 1 February 2027 they also accept the old rate, with a warning; after that date they refuse it.
 
-## Still to observe
+## Escrow transactions on the hosted testnet instance
 
-The first escrow refund paid at the new rate on the hosted testnet instance, after this change is deployed. Its fee should be 1,000 zatoshis per action.
+A sealed auction run end to end with `scripts/testnet-demo.sh` on 2026-12-09, after the change was deployed: one item, three bids (deposits of 150,000, 100,000 and 100,000 zatoshis), two revealed and one never revealed, published with a clearing price of 120,000. Each escrow transaction was read back from `testnet.zec.rocks`, and the fee is its shielded value balance. `fee_census -- testnet https://testnet.zec.rocks:443 4718566 4718578` gives the same three fees.
+
+| Escrow transaction | Block | Ironwood actions | Fee paid (zat) | Old rate |
+|---|---|---|---|---|
+| Refund: 3 notes, 220,000 zat (including the unrevealed bid's whole deposit) | 4,718,566 | 4 | **4,000** | 20,000 |
+| Refund: 2 notes, 30,000 zat | 4,718,575 | 3 | **3,000** | 15,000 |
+| Payout: 1 output, 208,000 zat (the 120,000 price plus what was left of the fee buffer) | 4,718,578 | 5 | **5,000** | 25,000 |
+
+Every escrow transaction paid exactly 1,000 zatoshis per logical action, was relayed, and was mined within a few blocks. The auction settled at block 4,718,578. The trustees' checks accepted each fee without a warning.
+
+The run also found a bug: the trustees refused the first refund batch because a check capped refunds at the total the published result lists, which leaves out a bid that was never revealed. The check failed closed, so nothing was paid wrongly. The fix and its record are in the pull request "Trustees: refund unrevealed bids in full instead of refusing the batch". The batches above were signed with that fix.
