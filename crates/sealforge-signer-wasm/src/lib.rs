@@ -293,10 +293,9 @@ mod tests {
 ///
 /// - `network`: "mainnet", "testnet" or "regtest"
 /// - `batch_json`: the trustee's `BatchView`
-/// - `refund_total_due_zat`: refunds owed in total by the published result
-///   (refund batches), or a negative number when there is none
 /// - `refund_chain_json`: refund batches only (empty otherwise), what this
-///   page read through the trustee's own lightwallet server ([`RefundChain`])
+///   page read through the trustee's own lightwallet server ([`RefundChain`]),
+///   the published result included
 ///
 /// Returns the [`sealforge_verify::VerifiedBatch`] as JSON, plus, for a refund
 /// batch, `ledger_entry`: what to add to this trustee's ledger before any
@@ -311,7 +310,6 @@ pub fn verify_batch(
     network: &str,
     now_secs: f64,
     batch_json: &str,
-    refund_total_due_zat: f64,
     refund_chain_json: &str,
 ) -> Result<String, JsError> {
     js(verify_batch_inner(
@@ -322,7 +320,6 @@ pub fn verify_batch(
         network,
         now_secs,
         batch_json,
-        refund_total_due_zat,
         refund_chain_json,
     ))
 }
@@ -452,7 +449,6 @@ fn verify_batch_inner(
     network: &str,
     now_secs: f64,
     batch_json: &str,
-    refund_total_due_zat: f64,
     refund_chain_json: &str,
 ) -> Res<String> {
     use sealforge_verify::{frost_zec::keys, BatchKind, BatchRules};
@@ -549,7 +545,7 @@ fn verify_batch_inner(
     };
     let rules = BatchRules {
         kind,
-        refund_total_due_zat: (refund_total_due_zat >= 0.0).then_some(refund_total_due_zat as u64),
+        published_result: kind == BatchKind::Refund && chain.is_some(),
         payout_ua: batch.payout_ua.clone(),
         fee,
         fee_already_signed,

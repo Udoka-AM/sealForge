@@ -1313,10 +1313,7 @@ pub async fn check_batch(
         } else {
             None
         };
-    let refund_total_due_zat = published
-        .as_ref()
-        .filter(|_| kind == BatchKind::Refund)
-        .map(|r| r.bids.iter().map(|b| b.refund_due_zat).sum());
+    let published_result = kind == BatchKind::Refund && published.is_some();
     let refuse = |refusal: sealforge_verify::Refusal| {
         anyhow!(
             "REFUSED batch {} ({}): {}. Don't sign; tell the organiser and the other trustees.",
@@ -1355,7 +1352,7 @@ pub async fn check_batch(
     };
     let rules = BatchRules {
         kind,
-        refund_total_due_zat,
+        published_result,
         payout_ua: batch.payout_ua.clone(),
         fee,
         fee_already_signed,
