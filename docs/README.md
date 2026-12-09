@@ -25,6 +25,7 @@ The public documentation site is published with Mintlify at <https://docs.sealfo
 | [evidence/test-run.md](evidence/test-run.md) | Acceptance test run AC1–AC14, and the 25-bid testnet auction `K7GHHBC4GP` |
 | [evidence/test-inventory.md](evidence/test-inventory.md) | Generated list of every automated test, by crate and package |
 | [evidence/testnet-genesis.md](evidence/testnet-genesis.md) | The first testnet auction, `KE5DFF4PDA` (7 sealed bids, 4 units) |
+| [evidence/testnet-fee-check.md](evidence/testnet-fee-check.md) | The third testnet auction, `YA0SPKW0RA` (3 sealed bids, 1 unit): trustee checks, signed escrow address, ZIP 2009 fees |
 | [evidence/regtest-e2e.md](evidence/regtest-e2e.md) | A full auction on the local Zebra + Zaino regtest chain |
 | [evidence/audit-rescan.md](evidence/audit-rescan.md) | Independent chain audit (CLI and browser) and the tamper test |
 | [evidence/linkability.md](evidence/linkability.md) | Measured refund linkability (with `linkability.json`, `linkability.svg`) |

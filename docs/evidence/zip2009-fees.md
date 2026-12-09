@@ -33,7 +33,7 @@ Both networks relay and mine transactions at ZIP 2009's rate. Many wallets still
 
 ## Escrow transactions on the hosted testnet instance
 
-A sealed auction run end to end with `scripts/testnet-demo.sh` on 2026-12-09, after the change was deployed: one item, three bids (deposits of 150,000, 100,000 and 100,000 zatoshis), two revealed and one never revealed, published with a clearing price of 120,000. Each escrow transaction was read back from `testnet.zec.rocks`, and the fee is its shielded value balance. `fee_census -- testnet https://testnet.zec.rocks:443 4718566 4718578` gives the same three fees.
+A sealed auction (`YA0SPKW0RA`; full record in [testnet-fee-check.md](testnet-fee-check.md)) run end to end with `scripts/testnet-demo.sh` on 2026-12-09, after the change was deployed: one item, three bids (deposits of 150,000, 100,000 and 100,000 zatoshis), two revealed and one never revealed, published with a clearing price of 120,000. Each escrow transaction was read back from `testnet.zec.rocks`, and the fee is its shielded value balance. `fee_census -- testnet https://testnet.zec.rocks:443 4718566 4718578` gives the same three fees.
 
 | Escrow transaction | Block | Ironwood actions | Fee paid (zat) | Old rate |
 |---|---|---|---|---|

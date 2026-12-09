@@ -35,7 +35,7 @@ What it does (`crates/sealforge-chain/src/audit.rs` `scan_incoming`, `sealforge_
 4. Compares clearing price, volume, valid bid count, winner count, Merkle root and every per-bid outcome.
 5. Checks the escrow (`sealforge_auditor::check_escrow_result`, `sealforge_scan::escrow_address`): the UIVK receives at exactly the published `escrow_ua`, and every trustee's Ed25519 attestation over that address verifies.
 
-Exit code 1 on any mismatch. Auctions that ran before trustee signatures existed (testnet `KE5DFF4PDA` and `K7GHHBC4GP`) have none to check, so audit them with `--allow-unattested`: every other check still runs. The website shows a neutral note for such auctions once bidding is over, and the full warning for any auction still taking bids.
+Exit code 1 on any mismatch. Auctions that ran before trustee signatures existed (testnet `KE5DFF4PDA` and `K7GHHBC4GP`) have none to check, so audit them with `--allow-unattested`: every other check still runs. `YA0SPKW0RA` has all three signatures. The website shows a neutral note for such auctions once bidding is over, and the full warning for any auction still taking bids.
 
 Sample output and the **tamper test** (a result edited to hide a bid and claim a lower price is caught, with exit code 1): [evidence/audit-rescan.md](https://github.com/Udoka-AM/sealForge/blob/main/docs/evidence/audit-rescan.md).
 
@@ -55,14 +55,15 @@ Load your receipt on `/verify`. The WASM auditor (`verify_receipt`) recomputes y
 
 ## Testnet record
 
-Both auctions ran on public Zcash testnet through the hosted instance, in sealed-reveal mode, uniform price. Full tables (heights, txids, signer pairs, per-wallet end balances, fees) live in the evidence files. They are not copied here.
+Three auctions ran on public Zcash testnet through the hosted instance, in sealed-reveal mode, uniform price. Full tables (heights, txids, signer pairs, per-wallet end balances, fees) live in the evidence files. They are not copied here.
 
 | Auction | Shape | Evidence |
 |---|---|---|
 | `KE5DFF4PDA` "Genesis Pass" | 7 sealed bids, 4 units | [evidence/testnet-genesis.md](https://github.com/Udoka-AM/sealForge/blob/main/docs/evidence/testnet-genesis.md): open/close/reveal heights, refund and payout txids with signer pairs, every wallet's end balance, escrow fees, CLI and browser audits |
+| `YA0SPKW0RA` "Fee check" | 3 sealed bids, 1 unit, one bid never revealed | [evidence/testnet-fee-check.md](https://github.com/Udoka-AM/sealForge/blob/main/docs/evidence/testnet-fee-check.md): heights, refund and payout txids with signer pairs, escrow fees at ZIP 2009's rate, trustee checks before signing, CLI and browser audits with the trustees' escrow signatures |
 | `K7GHHBC4GP` "Community Pass" | 25 sealed bids, 10 units | [evidence/test-run.md §The 25-bid auction](https://github.com/Udoka-AM/sealForge/blob/main/docs/evidence/test-run.md#the-25-bid-auction-k7ghhbc4gp): timeline, 5 refund transactions and the payout, signer pairs, spot-checked wallets, CLI audit |
 
-Both used test-network-only settings (`SF_MIN_WINDOW_BLOCKS`, `SF_REFUND_DELAY_SECS`) so they'd fit in about an hour. Both were run from one machine holding all three trustee keystores (`scripts/testnet-demo.sh`), which defeats the threshold and is acceptable only on test networks. Trustee aliases in the evidence are labels for those keystores.
+All three used test-network-only settings (`SF_MIN_WINDOW_BLOCKS`, `SF_REFUND_DELAY_SECS`) so they'd fit in about an hour. All three were run from one machine holding all three trustee keystores (`scripts/testnet-demo.sh`), which defeats the threshold and is acceptable only on test networks. Trustee aliases in the evidence are labels for those keystores.
 
 ## Regtest
 

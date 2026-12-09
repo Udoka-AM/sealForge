@@ -64,8 +64,9 @@ Structural comparison. No vendor-specific claims.
 |---|---|---|---|---|
 | `KE5DFF4PDA` | 7 | 19 notes / 2 tx, plus payout | 0.0016 TAZ (160,000 zat) | [evidence/testnet-genesis.md](https://github.com/Udoka-AM/sealForge/blob/main/docs/evidence/testnet-genesis.md) |
 | `K7GHHBC4GP` | 25 | 73 notes / 5 tx, plus payout | 0.0055 TAZ (550,000 zat) | [evidence/test-run.md](https://github.com/Udoka-AM/sealForge/blob/main/docs/evidence/test-run.md#the-25-bid-auction-k7ghhbc4gp) |
+| `YA0SPKW0RA` | 3 | 5 notes / 2 tx, plus payout | 0.00012 TAZ (12,000 zat) | [evidence/testnet-fee-check.md](https://github.com/Udoka-AM/sealForge/blob/main/docs/evidence/testnet-fee-check.md) |
 
-Derived from those rows: about **8,400 zat** (`KE5DFF4PDA`) and **7,500 zat** (`K7GHHBC4GP`) of escrow fees per refund note, all-in, with the payout transaction included. The per-transaction fee follows [ZIP 317](https://zips.z.cash/zip-0317) and depends on the number of logical actions (each refund note is at least one output). These pages don't restate the ZIP 317 parameters. The refund policy caps a batch at 20 outputs ([2.7](/protocol/refunds)), which bounds per-transaction size.
+Derived from those rows: about **8,400 zat** (`KE5DFF4PDA`) and **7,500 zat** (`K7GHHBC4GP`) of escrow fees per refund note, all-in, with the payout transaction included. `YA0SPKW0RA` paid about **2,400 zat** per refund note: it ran after ZIP 2009 lowered the marginal fee from 5,000 to 1,000 zat per logical action (from block 4,465,026 on testnet and 3,590,000 on mainnet), so the first two rows overstate today's cost about fivefold. The per-transaction fee follows [ZIP 317](https://zips.z.cash/zip-0317) and depends on the number of logical actions (each refund note is at least one output). These pages don't restate the ZIP 317 parameters. The refund policy caps a batch at 20 outputs ([2.7](/protocol/refunds)), which bounds per-transaction size.
 
 ### Measured: bidder cost
 
