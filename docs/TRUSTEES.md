@@ -5,7 +5,7 @@ A sealForge auction's escrow is controlled by three trustees: any two of them mu
 ## What a trustee does, and doesn't
 
 - **Holds one of three key shares** for each auction's escrow. One share can't move funds; two can. The coordinator (the sealForge service) holds none.
-- **Checks every transaction before signing it.** The trustee software decodes each refund and payout itself and refuses anything not owed: a refund to an address other than the bid's own, an amount above what the published result owes, a payout to anyone but the seller, a fee paid twice. A trustee signs only what its software has accepted.
+- **Checks every transaction before signing it.** The trustee software decodes each refund and payout itself and refuses anything not owed: a refund to an address other than the bid's own, an amount above what the bid is owed (the published result's refund, or the whole deposit of a bid that was never revealed), a payout to anyone but the seller, a fee paid twice. A trustee signs only what its software has accepted.
 - **Doesn't hold or receive funds**, choose winners, or see bidders' identities. In deposit-mode auctions trustees, like the coordinator, can see bid amounts as they arrive; in sealed-reveal mode prices stay hidden until the reveal window.
 - **Is independent.** The 2-of-3 rule only protects bidders if no party controls two seats, so each trustee comes from a different organisation, and none from the organiser or sealForge's team. A sponsor or organiser may hold one seat at most.
 

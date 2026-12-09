@@ -48,10 +48,15 @@ impl BatchKind {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct BatchRules {
     pub kind: BatchKind,
-    /// Refunds: the total the published result owes bidders, across all
-    /// batches. A single batch may not pay more.
+    /// Refunds: the auction has a published result. Without one a refund
+    /// batch is refused. With one, each note is checked bid by bid against
+    /// the result and the chain ([`crate::refunds::check_refund_batch`]): a
+    /// bid the result lists is owed what it says, and anything else paid to
+    /// the escrow (a bid never revealed, or one that arrived late) is owed in
+    /// full. No total is checked here: the result alone doesn't list every
+    /// deposit the escrow must return.
     #[serde(default)]
-    pub refund_total_due_zat: Option<u64>,
+    pub published_result: bool,
     /// Payouts: the organiser's payout address.
     #[serde(default)]
     pub payout_ua: Option<String>,
@@ -313,6 +318,12 @@ pub fn verify_batch(
             }
         }
         BatchKind::Refund => {
+            if !rules.published_result {
+                return Err(refuse(
+                    "payment",
+                    "no published result to check refunds against",
+                ));
+            }
             let max = RefundPolicy::default().max_outputs_per_batch;
             if payments.is_empty() || payments.len() > max {
                 return Err(refuse(
@@ -331,17 +342,6 @@ pub fn verify_batch(
                     "payment",
                     format!("{zat} zat to {address} is not a standard refund note"),
                 ));
-            }
-            let total: u64 = payments.iter().map(|(_, zat)| zat).sum();
-            match rules.refund_total_due_zat {
-                Some(due) if total <= due => {}
-                Some(due) => {
-                    return Err(refuse(
-                        "payment",
-                        format!("the batch refunds {total} zat, more than the {due} zat the result owes in total"),
-                    ))
-                }
-                None => return Err(refuse("payment", "no published result to check refunds against")),
             }
         }
     }
@@ -395,7 +395,7 @@ mod tests {
     fn rules(kind: BatchKind) -> BatchRules {
         BatchRules {
             kind,
-            refund_total_due_zat: Some(10_000_000),
+            published_result: true,
             payout_ua: None,
             fee: None,
             fee_already_signed: false,
@@ -481,6 +481,26 @@ mod tests {
         .unwrap_err();
         assert_eq!(err.class, "payment");
         assert!(err.message.contains("not a standard refund note"), "{err}");
+    }
+
+    #[test]
+    fn a_refund_without_a_published_result_is_refused() {
+        let (pczt, fvk, now, sighash, _) = fixture();
+        let err = verify_batch(
+            &pczt,
+            &fvk,
+            NetworkType::Main,
+            now,
+            &sighash,
+            &spends(&pczt),
+            &BatchRules {
+                published_result: false,
+                ..rules(BatchKind::Refund)
+            },
+        )
+        .unwrap_err();
+        assert_eq!(err.class, "payment");
+        assert!(err.message.contains("no published result"), "{err}");
     }
 
     #[test]

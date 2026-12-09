@@ -377,6 +377,9 @@ mod tests {
 
     #[test]
     fn honest_refunds_pass() {
+        // Bid 3 isn't in the result, so the batch pays 100,000 more than the
+        // result's refunds add up to. That is owed: a sealed bid that was never
+        // revealed is refunded in full.
         let w = world();
         let claims = [
             claim(1, 2_000_000),

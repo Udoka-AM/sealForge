@@ -22,6 +22,7 @@
 #   TRUSTEES=(Greg Harry Dmitry)
 #   BIDDERS=("deposit_zat price_zat reveal|skip" …)   in the order they bid
 #   FEE_BUFFER_ZAT=100000
+#   LIGHTWALLETD=https://testnet.zec.rocks:443  optional: the trustees check refund batches through it
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -37,6 +38,8 @@ BIDDER_MARGIN=40000
 SF=./target/release/sealforge
 WALLET=./target/release/examples/dev_wallet
 export SF_COORDINATOR_URL=$COORDINATOR
+# Trustees refuse refund batches they can't check against the chain.
+export SF_LIGHTWALLETD_URL=${LIGHTWALLETD:-https://testnet.zec.rocks:443}
 mkdir -p "$STATE/log"
 chmod 700 "$STATE"
 

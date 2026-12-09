@@ -164,7 +164,6 @@ async function checkTransaction(
     throw new Error(
       "Refusing to co-sign: the coordinator sent no escrow viewing key to check with.",
     );
-  let refundTotalDueZat: number | null = null;
   let chain: unknown;
   if (b.kind === "refund") {
     if (!lightwalletd)
@@ -172,7 +171,6 @@ async function checkTransaction(
         "Refund batches are checked against the chain. Set a lightwallet server you trust above, then check again.",
       );
     const result = await api<PublishedResult>("GET", `/v1/auctions/${code}/result`, null);
-    refundTotalDueZat = result.bids.reduce((sum, bid) => sum + bid.refund_due_zat, 0);
     chain = await refundChain(lightwalletd, code, signer.keyId, b, result);
   } else if (b.kind === "payout") {
     // An auction with a fee: the payout may carry it, once (issue #74). The
@@ -194,7 +192,6 @@ async function checkTransaction(
     escrowUa: view.escrow_ua,
     network: view.network,
     batch: b,
-    refundTotalDueZat,
     refundChain: chain,
   });
 }
