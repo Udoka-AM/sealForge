@@ -139,10 +139,9 @@ export function sign_batch(key_package_hex, sighash_hex, alphas_json, signer_com
  *
  * - `network`: "mainnet", "testnet" or "regtest"
  * - `batch_json`: the trustee's `BatchView`
- * - `refund_total_due_zat`: refunds owed in total by the published result
- *   (refund batches), or a negative number when there is none
  * - `refund_chain_json`: refund batches only (empty otherwise), what this
- *   page read through the trustee's own lightwallet server ([`RefundChain`])
+ *   page read through the trustee's own lightwallet server ([`RefundChain`]),
+ *   the published result included
  *
  * Returns the [`sealforge_verify::VerifiedBatch`] as JSON, plus, for a refund
  * batch, `ledger_entry`: what to add to this trustee's ledger before any
@@ -154,11 +153,10 @@ export function sign_batch(key_package_hex, sighash_hex, alphas_json, signer_com
  * @param {string} network
  * @param {number} now_secs
  * @param {string} batch_json
- * @param {number} refund_total_due_zat
  * @param {string} refund_chain_json
  * @returns {string}
  */
-export function verify_batch(key_package_hex, enc_secret_hex, sealed_view_secret_hex, escrow_ua, network, now_secs, batch_json, refund_total_due_zat, refund_chain_json) {
+export function verify_batch(key_package_hex, enc_secret_hex, sealed_view_secret_hex, escrow_ua, network, now_secs, batch_json, refund_chain_json) {
     let deferred9_0;
     let deferred9_1;
     try {
@@ -176,7 +174,7 @@ export function verify_batch(key_package_hex, enc_secret_hex, sealed_view_secret
         const len5 = WASM_VECTOR_LEN;
         const ptr6 = passStringToWasm0(refund_chain_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len6 = WASM_VECTOR_LEN;
-        const ret = wasm.verify_batch(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, now_secs, ptr5, len5, refund_total_due_zat, ptr6, len6);
+        const ret = wasm.verify_batch(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, now_secs, ptr5, len5, ptr6, len6);
         var ptr8 = ret[0];
         var len8 = ret[1];
         if (ret[3]) {
