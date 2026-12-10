@@ -26,7 +26,10 @@ Keep secrets outside the checkout:
 /opt/sealforge/cloudflared/       config.yml (from infra/vps/cloudflared.example.yml) + credentials.json
                                   (600, owned by 65532)
 /var/lib/sealforge/wallets/       escrow-<auction id>.sqlite  (700, owned by 10001)
+/opt/sealforge/private/           optional preview bundles, read-only in `web` (root:1000, 750; docs/PREVIEWS.md)
 ```
+
+Preview access (`SF_PREVIEW_SECRET`, `SF_PREVIEW_KEYS`) also goes in `/opt/sealforge/.env`; without both, previews are off.
 
 `SF_DATA_KEY` also goes in the team password manager. Without it no backup can spend from an escrow.
 
@@ -41,6 +44,18 @@ curl -X PUT https://sealforge.udokaam.dev/api/coordinator/v1/admin/auctions/<COD
 ```
 
 The rate shows on the auction page and is fixed when the auction opens.
+
+### Emergency pause
+
+To stop every refund and payout at once (a suspected bug, a compromised trustee, a chain problem), pause escrow movements. Nothing is planned, built or broadcast while paused; the scanner keeps confirming what is already on chain, and funds stay in the escrows. The reason is shown on the site.
+
+```bash
+curl -X POST https://sealforge.auction/api/coordinator/v1/admin/pause \
+  -H "Authorization: Bearer $SF_ADMIN_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"paused": true, "reason": "Investigating a failed refund. Funds are safe in the escrow."}'
+```
+
+Resume with `{"paused": false}`. The pause is kept in the database, so restarting the coordinator doesn't lift it. `SF_REFUNDS_PAUSED=true` also turns it on at startup (for example after a restore); unsetting the variable doesn't turn it off.
 
 ## Rate limits
 
@@ -76,10 +91,28 @@ This is how the site moved off the laptop. Total downtime was about a minute.
 
 `/etc/cron.d/sealforge-backup` runs [scripts/backup.sh](../scripts/backup.sh) at 03:15 UTC through a small wrapper that reads its settings from a root-only file, so no secret sits in the crontab. See [infra/README.md](../infra/README.md#backups-task-56) for what is backed up, the restore drill and a real restore.
 
-Set both of these, or a lost server takes its backups with it:
+Backups must leave the server, or a lost server takes them with it. Set:
 
-- `BACKUP_REMOTE`: an rsync target on another machine.
 - `AGE_RECIPIENT`: an age public key. Keep the private key offline, like `SF_DATA_KEY`.
+- An off-site copy, either or both:
+  - **Pulled** (in use): another machine copies the encrypted files every day with [scripts/offsite-pull.sh](../scripts/offsite-pull.sh) over a key that can only read the backup directory. The server holds no credential for that machine. See [infra/README.md](../infra/README.md#off-site-copy).
+  - **Pushed**: `BACKUP_REMOTE`, an rsync target such as a storage box, which `backup.sh` copies to after each run.
+
+## A mainnet stack
+
+A mainnet deployment runs as a second, separate stack from the same compose file, so testnet keeps running beside it. It shares nothing with the testnet stack: its own database, data key, wallet directory, admin token and tunnel.
+
+| Setting | Where | Mainnet value |
+|---|---|---|
+| `SF_STACK_NAME` | the stack's `.env` | `sealforge-mainnet` (Docker project name; keeps containers and volumes apart) |
+| `SF_IMAGE_TAG` | the stack's `.env` | `mainnet` (the web image bakes in the network and lightwallet host at build time) |
+| `SF_PG_PORT` | the stack's `.env` | `5433` (loopback port for the stack's nightly backup) |
+| `SF_NETWORK` | the stack's `.env` and `coordinator.env` | `mainnet` in both |
+| `SF_MIN_FEE_BUFFER_ZAT` | `coordinator.env` (optional) | the fee buffer an auction needs before it opens: 5,000,000 (0.05 ZEC) by default on mainnet, at least 1,000,000 |
+| `SF_LWD_UPSTREAM`, `SF_LWD_HOST` | the stack's `.env` | a mainnet lightwallet server for Envoy to forward to, and the public gRPC-web hostname |
+| `SF_COORDINATOR_ENV`, `SF_WALLET_HOST_DIR`, `SF_CLOUDFLARED_DIR` | the stack's `.env` | the stack's own files: a new `SF_DATA_KEY`, a new `SF_ADMIN_TOKEN`, its own wallet directory and tunnel credentials |
+
+The coordinator refuses to start on mainnet without `SF_DATA_KEY` and `SF_ADMIN_TOKEN` (the admin endpoints include the emergency pause), and refuses the test-network shortcuts (`SF_MIN_WINDOW_BLOCKS`, `SF_MAX_NOTES_PER_TX`, `SF_REFUND_DELAY_SECS`, `SF_DEV_CHAIN_HEIGHT`). Each coordinator only creates auctions for its own network. Every stack's `.env` must set `SF_NETWORK`: the web image has no default network, so a stack without it doesn't build.
 
 ## Public domain (Cloudflare Worker)
 

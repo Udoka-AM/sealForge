@@ -26,6 +26,39 @@ async fn main() -> anyhow::Result<()> {
         .await
         .context("running migrations")?;
 
+    // SF_NETWORK is one of these three (the config parser refuses others).
+    let network = match config.network.as_str() {
+        "mainnet" => Network::Mainnet,
+        "regtest" => Network::Regtest,
+        _ => Network::Testnet,
+    };
+    if network == Network::Mainnet {
+        anyhow::ensure!(
+            config.data_key.as_deref().is_some_and(|k| !k.is_empty()),
+            "SF_DATA_KEY is required on mainnet: escrows can't be created without it"
+        );
+        anyhow::ensure!(
+            config.admin_token.as_deref().is_some_and(|t| !t.is_empty()),
+            "SF_ADMIN_TOKEN is required on mainnet, so the operator can pause escrow movements"
+        );
+        anyhow::ensure!(
+            config.dev_chain_height.is_none(),
+            "SF_DEV_CHAIN_HEIGHT is not allowed on mainnet"
+        );
+    }
+    let min_fee_buffer_zat = config
+        .min_fee_buffer_zat
+        .unwrap_or(if network == Network::Mainnet {
+            sealforge_coordinator::DEFAULT_MAINNET_FEE_BUFFER_ZAT
+        } else {
+            0
+        });
+    anyhow::ensure!(
+        network != Network::Mainnet
+            || min_fee_buffer_zat >= sealforge_coordinator::MIN_MAINNET_FEE_BUFFER_ZAT,
+        "SF_MIN_FEE_BUFFER_ZAT must be at least {} zat on mainnet",
+        sealforge_coordinator::MIN_MAINNET_FEE_BUFFER_ZAT
+    );
     let state =
         AppState::new(
             db,
@@ -40,6 +73,11 @@ async fn main() -> anyhow::Result<()> {
                         sha2::Sha256::digest(t.as_bytes()).into()
                     },
                 ),
+                network: Some(network),
+                min_fee_buffer_zat,
+                publish_deadline: Some(std::time::Duration::from_secs(
+                    u64::from(config.publish_deadline_hours) * 3600,
+                )),
             },
         );
     if let Some(height) = config.dev_chain_height {
@@ -52,11 +90,6 @@ async fn main() -> anyhow::Result<()> {
 
     tokio::spawn(auth::purge_nonces(state.db.clone()));
     tokio::spawn(closer::run(state.clone()));
-    let network = match config.network.as_str() {
-        "mainnet" => Network::Mainnet,
-        "regtest" => Network::Regtest,
-        _ => Network::Testnet,
-    };
     // The scanner keeps the chain tip and every live escrow current. With
     // SF_DEV_CHAIN_HEIGHT set (no node available), it stays off.
     if config.dev_chain_height.is_none() {
@@ -116,7 +149,16 @@ async fn main() -> anyhow::Result<()> {
             "shortened refund delays (test network)"
         );
     }
-    tokio::spawn(refunds::run(state.clone(), config.refunds_paused, policy));
+    if config.refunds_paused {
+        sealforge_coordinator::pause::set(
+            &state.db,
+            true,
+            "SF_REFUNDS_PAUSED was set at startup",
+            "system",
+        )
+        .await?;
+    }
+    tokio::spawn(refunds::run(state.clone(), policy));
     tokio::spawn(retention::run(state.db.clone(), config.wallet_dir.clone()));
 
     // Per-client limits run first, so a refused request never waits for a slot

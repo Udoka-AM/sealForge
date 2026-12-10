@@ -10,7 +10,8 @@ pub struct Config {
     pub listen_addr: String,
 
     /// regtest | testnet | mainnet
-    #[arg(long, env = "SF_NETWORK", default_value = "testnet")]
+    #[arg(long, env = "SF_NETWORK", default_value = "testnet",
+          value_parser = ["mainnet", "testnet", "regtest"])]
     pub network: String,
 
     /// Zaino / lightwalletd gRPC endpoint used by the scanner and broadcaster.
@@ -21,7 +22,9 @@ pub struct Config {
     #[arg(long, env = "SF_DATA_KEY", hide_env_values = true)]
     pub data_key: Option<String>,
 
-    /// Pause the refund scheduler (rollback lever).
+    /// Pause escrow movements (refunds and payouts) at startup. The pause is
+    /// kept in the database and lifted through the admin API
+    /// (`POST /v1/admin/pause`), not by unsetting this.
     #[arg(long, env = "SF_REFUNDS_PAUSED", default_value_t = false)]
     pub refunds_paused: bool,
 
@@ -44,7 +47,7 @@ pub struct Config {
     pub refund_delay_secs: Option<String>,
 
     /// Test networks only: the shortest bidding and reveal window in blocks
-    /// (default 144). Refused on mainnet.
+    /// (default 432, `MIN_OPEN_BLOCKS`). Refused on mainnet.
     #[arg(long, env = "SF_MIN_WINDOW_BLOCKS")]
     pub min_window_blocks: Option<u32>,
 
@@ -71,6 +74,21 @@ pub struct Config {
     /// fee rate). Unset: the admin endpoints are off.
     #[arg(long, env = "SF_ADMIN_TOKEN", hide_env_values = true)]
     pub admin_token: Option<String>,
+
+    /// The fee buffer an organiser must send (memo `SF1FEE:<code>`) before an
+    /// auction may open, in zatoshi. Refunds reserve nothing for network fees,
+    /// so without it an auction with no winners couldn't refund anyone (F19).
+    /// Default: 5,000,000 (0.05 ZEC) on mainnet, at least 1,000,000 there; 0
+    /// (optional) on test networks.
+    #[arg(long, env = "SF_MIN_FEE_BUFFER_ZAT")]
+    pub min_fee_buffer_zat: Option<u64>,
+
+    /// Hours after close before the coordinator publishes a result the
+    /// organiser hasn't, so refunds never wait on a missing organiser (#116).
+    /// 1 to 168.
+    #[arg(long, env = "SF_PUBLISH_DEADLINE_HOURS", default_value_t = 24,
+          value_parser = clap::value_parser!(u32).range(1..=168))]
+    pub publish_deadline_hours: u32,
 
     /// Sustained API reads (GET) allowed per client per minute; 0 turns read
     /// limits off. A quarter of it may arrive at once.

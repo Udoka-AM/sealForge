@@ -807,6 +807,25 @@ fn nonces_file(batch: &str) -> String {
     format!("batch-{batch}.nonces")
 }
 
+/// The transaction a set of nonces was drawn for (its sighash and every
+/// randomizer), pinned at round 1 so round 2 signs that same transaction:
+/// the coordinator can't pick randomizers after seeing the commitments.
+fn committed_file(batch: &str) -> String {
+    format!("batch-{batch}.committed")
+}
+
+fn committed_transaction(batch: &BatchView) -> String {
+    serde_json::json!([
+        batch.sighash.to_ascii_lowercase(),
+        batch
+            .spends
+            .iter()
+            .map(|s| s.alpha.to_ascii_lowercase())
+            .collect::<Vec<_>>()
+    ])
+    .to_string()
+}
+
 fn signed_file(batch: &str) -> String {
     format!("batch-{batch}.signed")
 }
@@ -1294,10 +1313,7 @@ pub async fn check_batch(
         } else {
             None
         };
-    let refund_total_due_zat = published
-        .as_ref()
-        .filter(|_| kind == BatchKind::Refund)
-        .map(|r| r.bids.iter().map(|b| b.refund_due_zat).sum());
+    let published_result = kind == BatchKind::Refund && published.is_some();
     let refuse = |refusal: sealforge_verify::Refusal| {
         anyhow!(
             "REFUSED batch {} ({}): {}. Don't sign; tell the organiser and the other trustees.",
@@ -1336,7 +1352,7 @@ pub async fn check_batch(
     };
     let rules = BatchRules {
         kind,
-        refund_total_due_zat,
+        published_result,
         payout_ua: batch.payout_ua.clone(),
         fee,
         fee_already_signed,
@@ -1521,6 +1537,12 @@ pub async fn sign_step_with(
             // new round signs with new ones.
             std::fs::remove_file(store.trustee_dir(code).join(nonces_file(&batch.id))).ok();
             std::fs::remove_file(store.trustee_dir(code).join(signed_file(&batch.id))).ok();
+            std::fs::remove_file(store.trustee_dir(code).join(committed_file(&batch.id))).ok();
+            store.write(
+                code,
+                &committed_file(&batch.id),
+                committed_transaction(&batch).as_bytes(),
+            )?;
             store.write(
                 code,
                 &nonces_file(&batch.id),
@@ -1590,6 +1612,17 @@ pub async fn sign_step_with(
             post_shares(&client, &batch.id, record.shares).await?;
             out.push(SignProgress::Signed { batch: batch.id });
             continue;
+        }
+
+        // Round 2 signs only the transaction these nonces were drawn for.
+        let committed = store.read(code, &committed_file(&batch.id))?;
+        if committed.as_deref() != Some(committed_transaction(&batch).as_bytes()) {
+            bail!(
+                "REFUSED batch {}: the coordinator changed the transaction (its sighash or \
+                 randomizers) after you committed to it, or this machine has no record of what it \
+                 committed to. Don't sign; tell the organiser and the other trustees.",
+                batch.id
+            );
         }
 
         // Between rounds: state what this trustee will sign over, and sign only
@@ -1672,6 +1705,7 @@ pub async fn sign_step_with(
         let nonce_path = store.trustee_dir(code).join(nonces_file(&batch.id));
         std::fs::remove_file(&nonce_path)
             .with_context(|| format!("deleting used nonces {}", nonce_path.display()))?;
+        std::fs::remove_file(store.trustee_dir(code).join(committed_file(&batch.id))).ok();
         post_shares(&client, &batch.id, shares).await?;
         out.push(SignProgress::Signed { batch: batch.id });
     }

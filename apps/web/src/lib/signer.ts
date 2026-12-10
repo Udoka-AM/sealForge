@@ -31,7 +31,6 @@ interface SignerModule {
     network: string,
     nowSecs: number,
     batchJson: string,
-    refundTotalDueZat: number,
     refundChainJson: string,
   ) => string;
 }
@@ -114,7 +113,6 @@ export async function verifyBatch(args: {
   escrowUa: string;
   network: string;
   batch: unknown;
-  refundTotalDueZat: number | null;
   /** Refund batches: what this page read through the trustee's lightwallet server. */
   refundChain?: unknown;
 }): Promise<VerifiedBatch> {
@@ -127,7 +125,6 @@ export async function verifyBatch(args: {
       args.network,
       Math.floor(Date.now() / 1000),
       JSON.stringify(args.batch),
-      args.refundTotalDueZat ?? -1,
       args.refundChain === undefined ? "" : JSON.stringify(args.refundChain),
     ),
   ) as VerifiedBatch;

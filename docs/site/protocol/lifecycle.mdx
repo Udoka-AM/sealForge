@@ -5,7 +5,7 @@ description: "Auction and batch state machines with triggers, actors and height 
 keywords: ["lifecycle", "state machine", "close confirmations", "batch"]
 ---
 
-Status: `Testnet` (every transition below ran in `KE5DFF4PDA` and `K7GHHBC4GP`, except `cancelled`, which is `Tested`).
+Status: `Testnet` (every transition below ran in `KE5DFF4PDA`, `K7GHHBC4GP` and `YA0SPKW0RA`, except `cancelled`, which is `Tested`).
 
 ## Auction states
 
@@ -16,7 +16,7 @@ stateDiagram-v2
     [*] --> draft
     draft --> dkg: third trustee joins (system)
     dkg --> ready: last trustee completes DKG, keys agree (system)
-    ready --> open: organiser opens (close_height ≥ tip + 144)
+    ready --> open: organiser opens (close_height ≥ tip + 432)
     open --> closed: scanner past scan_to + 10 (system)
     closed --> published: organiser publishes result + UIVK
     published --> refunding: refunds planned (system)
@@ -32,7 +32,7 @@ stateDiagram-v2
 |---|---|---|---|
 | `draft → dkg` | System | All three trustee slots joined | `routes/dkg.rs` `join` |
 | `dkg → ready` | System | Every trustee reported the **same** public key package. The coordinator then derives the escrow FVK, UA and UFVK ([2.4](/protocol/commitments), [3](/zcash-integration#escrow-key-construction)). A mismatch returns `409 dkg_mismatch` and the DKG must restart | `routes/dkg.rs` `complete` |
-| `ready → open` | Organiser | Requires the escrow UA (`409 dkg_incomplete` otherwise) and `close_height ≥ tip + MIN_OPEN_BLOCKS`. `open_height` is set to the coordinator's chain tip at that moment | `routes/auctions.rs` `open`; `MIN_OPEN_BLOCKS = 144` in `crates/sealforge-coordinator/src/validate.rs` |
+| `ready → open` | Organiser | Requires the escrow UA (`409 dkg_incomplete` otherwise) and `close_height ≥ tip + MIN_OPEN_BLOCKS`. `open_height` is set to the coordinator's chain tip at that moment | `routes/auctions.rs` `open`; `MIN_OPEN_BLOCKS = 432` in `crates/sealforge-coordinator/src/validate.rs` |
 | `open → closed` | System | The escrow scanner has processed `scan_to + CLOSE_CONFIRMATIONS` blocks, where `scan_to` is `close_height` (deposit mode) or `reveal_close_height` (sealed-reveal). Then selection, clearing and the Merkle root are computed | `closer.rs` `close_auction`; `CLOSE_CONFIRMATIONS = 10` |
 | `closed → published` | Organiser | Decrypts the UFVK, derives and stores the UIVK, exposes the result | `routes/auctions.rs` `publish` |
 | `published → refunding` | System | Refund notes planned for every bid with a refund ≥ 10,000 zat and a usable refund address | `crates/sealforge-coordinator/src/refunds.rs` `plan_published` |
@@ -45,12 +45,13 @@ stateDiagram-v2
 
 | Rule | Value | Where |
 |---|---|---|
-| Minimum bidding window | `close_height − tip ≥ 144` blocks at open. About 1 h at 25 s blocks, 3 h at 75 s | `validate.rs` `MIN_OPEN_BLOCKS`. Test networks MAY lower it with `SF_MIN_WINDOW_BLOCKS`; refused on mainnet (`config.rs`) |
+| Fee buffer before open | The escrow holds at least `min_fee_buffer_zat` (`SF_MIN_FEE_BUFFER_ZAT`: 0.05 ZEC by default on mainnet, at least 0.01 ZEC there; 0 on test networks) in payments with memo `SF1FEE:<code>`. Refunds reserve nothing for fees, so an auction with no winners would otherwise have nothing to pay them with. A ready auction whose buffer has arrived can't be cancelled | `routes/auctions.rs` `open`, `cancel` (F19) |
+| Minimum bidding window | `close_height − tip ≥ 432` blocks at open: 3 hours at the 25 s blocks mainnet and testnet use since NU7. The same minimum applies to a reveal window | `validate.rs` `MIN_OPEN_BLOCKS`. Test networks MAY lower it with `SF_MIN_WINDOW_BLOCKS`; refused on mainnet (`config.rs`) |
 | Bids count | `open_height ≤ h ≤ close_height` | `sealforge_core::selection::classify` ([2.5](/protocol/selection)) |
-| Reveal window (sealed-reveal) | `close_height < h ≤ reveal_close_height`, and `reveal_close_height ≥ close_height + 144` at creation | `selection::classify_commit_reveal`; `validate.rs` `reveal_window` |
+| Reveal window (sealed-reveal) | `close_height < h ≤ reveal_close_height`, and `reveal_close_height ≥ close_height + 432` at creation | `selection::classify_commit_reveal`; `validate.rs` `reveal_window` |
 | Close confirmations | Close runs only once the scanner has processed `scan_to + 10` | `closer.rs` `CLOSE_CONFIRMATIONS` |
 
-**Why 10 confirmations.** Closing fixes the bid set, and the result is computed once. Waiting 10 blocks past the last counting height means a reorg shallower than 10 blocks can't add, drop or reorder an in-range payment after the result exists. 10 blocks is about 4 minutes at the 25 s testnet spacing and 12.5 minutes at 75 s. It is a policy choice, not a consensus finality bound. A deeper reorg after close is not handled ([11 Open questions](/open-questions)).
+**Why 10 confirmations.** Closing fixes the bid set, and the result is computed once. Waiting 10 blocks past the last counting height means a reorg shallower than 10 blocks can't add, drop or reorder an in-range payment after the result exists. 10 blocks is about 4 minutes at the 25 s spacing mainnet and testnet use since NU7. It is a policy choice, not a consensus finality bound. A deeper reorg after close is not handled ([11 Open questions](/open-questions)).
 
 ## Batch states
 

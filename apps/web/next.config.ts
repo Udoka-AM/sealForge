@@ -17,6 +17,17 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
         ],
       },
+      // Access-gated previews (src/app/[preview]): never indexed or archived, including
+      // any page served to a signed-in viewer.
+      ...["/access", "/api/preview/:path*"].map((source) => ({
+        source,
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }],
+      })),
+      {
+        source: "/:path*",
+        has: [{ type: "cookie" as const, key: "__Host-sf_preview" }],
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }],
+      },
       // Pages get a per-response nonce CSP from src/proxy.ts. Workers and the
       // WebAssembly modules' files get this fixed one.
       ...(process.env.NODE_ENV === "production"

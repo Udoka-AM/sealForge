@@ -11,18 +11,18 @@ Short, role-by-role. The step-by-step setup with commands is [QUICKSTART.md](htt
 Status: `Testnet` (CLI and `/console`).
 
 1. Register: `sealforge init --invite <code> --name <name>` creates `~/.sealforge/organiser.key` (owner-only), or load a key in `/console`.
-2. Describe the auction in a TOML file (`examples/auction.toml`): mode (`uniform_price` | `first_price`), quantity, reserve, close height, payout UA (Orchard receiver required), three trustee labels. For sealed-reveal, set `bid_mode = "commit_reveal"` and `reveal_close_height ≥ close_height + 144`.
+2. Describe the auction in a TOML file (`examples/auction.toml`): mode (`uniform_price` | `first_price`), quantity, reserve, close height, payout UA (Orchard receiver required), three trustee labels. For sealed-reveal, set `bid_mode = "commit_reveal"` and `reveal_close_height ≥ close_height + 432` (3 hours).
 3. `sealforge auction new <file>` prints three one-time trustee invites. Send each over a private channel.
-4. After the trustees finish the DKG, `sealforge auction open <CODE>`. The close height must be at least the tip + 144 ([2.2 Lifecycle](/protocol/lifecycle#height-rules)).
-5. Optional, once open: `sealforge auction fund-fees <CODE>` prints a ZIP 321 request for a fee buffer (`SF1FEE`). Useful if the auction may end with no winners. An open auction can't be cancelled, so the buffer always comes back with the payout.
-6. After close, **you must publish**: `sealforge auction publish <CODE>`. Refunds don't start until you do.
+4. After the trustees finish the DKG, **send the fee buffer**: `sealforge auction fund-fees <CODE>` prints a ZIP 321 request (memo `SF1FEE:<CODE>`) for what the coordinator requires before opening (0.05 ZEC by default on mainnet; `GET /v1/status` shows it). It pays the refunds' network fees if nobody wins, and what's unused comes back with your payout. Once it arrives the auction can't be cancelled; if you change your mind, open it and let it close unsold.
+5. Then `sealforge auction open <CODE>`. The close height must be at least the tip + 432 ([2.2 Lifecycle](/protocol/lifecycle#height-rules)).
+6. After close, **publish**: `sealforge auction publish <CODE>`. Refunds start when you do. If you don't, the coordinator publishes the result itself at the deadline shown in your console (24 hours after close by default), so bidders never wait on you.
 7. The payout (proceeds plus unspent fee buffer plus refund dust, minus network fees and any protocol fee) goes to your payout UA after the last refund confirms. If the coordinator charges a protocol fee, the auction page shows the rate when the auction is created, and the fee is one extra output of the first payout.
 
 Choosing a mode: deposit mode is simpler for bidders (one payment) but the coordinator sees amounts. Sealed-reveal hides prices from the coordinator until the reveal window, at the cost of a second payment per bidder and a longer auction ([2.1 Roles](/protocol/roles)).
 
 ## Trustee
 
-Status: `Testnet`. Code: `crates/sealforge-cli/src/trustee.rs`, browser `/trustee/<CODE>` (`crates/sealforge-signer-wasm`).
+Status: `Testnet`. Code: `crates/sealforge-cli/src/trustee.rs`, browser `/trustee/<CODE>` (`crates/sealforge-signer-wasm`). Deciding whether to be a trustee: the [trustee onboarding kit](https://github.com/Udoka-AM/sealForge/blob/main/docs/TRUSTEES.md) says what it involves and takes.
 
 0. **Once, before your first auction:** `sealforge trustee identity --published-at <URL or handle>` makes your long-term trustee key. On mainnet it is required: an auction won't open until all three trustees are certified. Post the line it prints at that place (your website, GitHub profile, X bio) and leave it there. In every auction you join, this key vouches for your key, so bidders can tell you from a stand-in.
 1. `sealforge trustee join <invite>` (your long-term key vouches for you automatically; if you joined without one, run `sealforge trustee certify <CODE>` later), then `sealforge trustee dkg <CODE> --wait`. Your key share is written to your disk (owner-only).

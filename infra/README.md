@@ -54,7 +54,7 @@ docker compose -f infra/docker-compose.yml --profile node --profile app pull
 docker compose -f infra/docker-compose.yml --profile node --profile app up -d
 ```
 
-**Rollback:** set `SF_IMAGE_TAG` to the previous tag and re-run `up -d`. Pause refunds with `SF_REFUNDS_PAUSED=true`.
+**Rollback:** set `SF_IMAGE_TAG` to the previous tag and re-run `up -d`. Pause refunds and payouts with the admin API (`POST /v1/admin/pause`, see docs/DEPLOY-VPS.md) or `SF_REFUNDS_PAUSED=true` at startup.
 
 ## Backups (task 5.6)
 
@@ -62,8 +62,8 @@ docker compose -f infra/docker-compose.yml --profile node --profile app up -d
 
 | What | How | Where | Kept |
 |---|---|---|---|
-| Postgres | `scripts/backup.sh` nightly at 03:15 UTC (`pg_dump -Fc`) | VM `/var/backups/sealforge`, plus the Storage Box via `BACKUP_REMOTE` | 14 days |
-| Escrow wallet files (`SF_WALLET_DIR`) | Same script, tarball | Same | 14 days |
+| Postgres | `scripts/backup.sh` nightly at 03:15 UTC (`pg_dump -Fc`), age-encrypted | VM `/var/backups/sealforge`; off-site by a daily pull ([below](#off-site-copy)), or pushed to `BACKUP_REMOTE` | 14 days on the VM, 90 off-site |
+| Escrow wallet files (`SF_WALLET_DIR`) | Same script, tarball | Same | Same |
 | `SF_DATA_KEY` | Never in a backup. Team password manager, plus a paper copy with the organiser | Offline | Forever |
 | Backup encryption | `AGE_RECIPIENT` (age public key). The private key is held like `SF_DATA_KEY` | Offline | Forever |
 | `SF_ADMIN_TOKEN` | Never in a backup. Team password manager. Rotate by replacing it in `coordinator.env` and restarting the coordinator | Offline | Until rotated |
@@ -75,6 +75,21 @@ docker compose -f infra/docker-compose.yml --profile node --profile app up -d
 
 The RPO is 24 h. Funds never depend on data newer than the last backup: a lost day of DB rows is recovered by the scanner (payments) and by trustees re-signing any batch that wasn't confirmed.
 
+### Off-site copy
+
+A machine other than the server pulls the encrypted files once a day with [scripts/offsite-pull.sh](../scripts/offsite-pull.sh). Pulling means the server holds no credential for the off-site machine, so someone who takes the server can't delete or overwrite the copies. On the server the pull key can only run a read-only rsync of the backup directory, from one address:
+
+```text
+# /root/.ssh/authorized_keys on the server
+command="/usr/bin/rrsync -ro /var/backups/sealforge/",restrict,from="<off-site machine's Tailscale IP>" ssh-ed25519 AAAA... sealforge-backup-pull
+```
+
+The script copies only `*.age` files, refuses any file without an age header, never deletes a copy because the server pruned it, keeps 90 days, and exits non-zero (with a desktop notification on macOS) when the newest dump is more than 36 hours old. On macOS it runs daily from launchd ([infra/launchd/offsite-pull.plist](launchd/offsite-pull.plist)); a run missed while the machine sleeps starts on wake. Its log is `~/sealforge-backups/pull.log` and the time of the last good run is in `<DEST>/.last-ok`. macOS ships `openrsync`, which stalls against `rrsync`: install rsync from Homebrew.
+
+A manual snapshot taken before a risky change (a migration, a retention run) is encrypted the same way, never left as a plain dump: `tar -cf - <dir> | age -r "$AGE_RECIPIENT" -o /var/backups/sealforge/snapshot-<what>-<stamp>.tar.age`. The nightly pruning on the server and the 90-day pruning off-site both match only `sealforge-*`, so snapshots stay until someone removes them.
+
+To add a paid storage box later, set `BACKUP_REMOTE` on the server as well. The pulled copy stays useful as the one the server can't reach.
+
 ### Restore drill (monthly, and before mainnet)
 
 ```bash
@@ -82,6 +97,18 @@ age -d -i key.txt sealforge-<stamp>.dump.age > /tmp/drill.dump
 ADMIN_URL=postgres://sealforge:...@localhost:5432/postgres \
 SOURCE_URL=$DATABASE_URL SF_DATA_KEY=... \
   scripts/restore-drill.sh /tmp/drill.dump
+```
+
+From the off-site copy, on a machine with the local compose Postgres running (no `psql` needed on the host):
+
+```bash
+f=$(ls -t ~/sealforge-backups/vps/sealforge-2*.dump.age | head -1)
+tmp=$(mktemp -d) && age -d -i /path/to/backup-age-key.txt "$f" > "$tmp/drill.dump"
+read -rs SF_DATA_KEY && export SF_DATA_KEY    # typed, so it stays out of shell history
+ADMIN_URL=postgres://sealforge:sealforge@localhost:5432/postgres \
+PSQL="docker exec -i sealforge-postgres-1 psql" PG_RESTORE="docker exec -i sealforge-postgres-1 pg_restore" \
+  scripts/restore-drill.sh "$tmp/drill.dump"
+rm -rf "$tmp"; unset SF_DATA_KEY
 ```
 
 The drill restores into a scratch database, `sealforge_restore_drill`, and never into the live one. It checks that every migration is present, that row counts match the source, and that **every escrow UFVK and refund address decrypts** with `SF_DATA_KEY`. Then boot a coordinator on the scratch DB with `SF_REFUNDS_PAUSED=true` and `SF_DEV_CHAIN_HEIGHT` set (so it doesn't scan or spend), and compare a published result with production. Record the run in `docs/evidence/backup-drill.md`.
@@ -92,4 +119,4 @@ The drill restores into a scratch database, `sealforge_restore_drill`, and never
 2. Restore the latest dump into a fresh `sealforge` database with `pg_restore --no-owner`, and restore the wallet tarball into `SF_WALLET_DIR`.
 3. Start with `SF_REFUNDS_PAUSED=true`. Check `/readyz` and let the scanner catch up (`scanner_lag_blocks` ≤ 4).
 4. Batches left `awaiting_signatures` restart their signing round on their own. Batches marked `broadcast` are confirmed by the scanner once mined.
-5. Unpause refunds.
+5. Lift the pause with `POST /v1/admin/pause` and `{"paused": false}` once the checks pass.

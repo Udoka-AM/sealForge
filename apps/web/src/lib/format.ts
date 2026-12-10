@@ -27,9 +27,12 @@ export function modeExplainer(mode: "uniform_price" | "first_price", quantity: n
     : `The top ${quantity} bids win, and each winner pays what they bid.`;
 }
 
-/** Target block time: 75 s on mainnet; testnet moved to 25 s with NU7. */
-export function blockSeconds(network: Network): number {
-  return network === "testnet" ? 25 : 75;
+/**
+ * Target block time: 25 s on mainnet and testnet since NU7 (ZIP 218). Regtest
+ * mines on demand; 25 s keeps its estimates in the same units.
+ */
+export function blockSeconds(_network: Network): number {
+  return 25;
 }
 
 /** Rough time for `blocks` blocks, e.g. "~3 h 10 min". */

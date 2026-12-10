@@ -58,7 +58,7 @@ pub struct CreateAuction {
     pub quantity: u32,
     pub reserve_zat: u64,
     pub close_height: u32,
-    /// Commit-reveal only: last block for reveals (at least 144 after the close).
+    /// Commit-reveal only: last block for reveals (at least 432 after the close).
     #[serde(default)]
     pub reveal_close_height: Option<u32>,
     pub payout_ua: String,
@@ -151,6 +151,11 @@ pub struct AuctionView {
     /// Where the fee is paid, when there is one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fee_ua: Option<String>,
+    /// While the auction is closed: when the coordinator publishes the result
+    /// itself if the organiser hasn't (RFC 3339), so refunds never wait on a
+    /// missing organiser.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub publish_by: Option<String>,
 }
 
 fn is_zero_u16(v: &u16) -> bool {
@@ -487,6 +492,20 @@ pub struct ConsoleBatch {
 pub struct ChainView {
     /// `None` until the scanner has reached the lightwallet server.
     pub tip: Option<u32>,
+}
+
+/// `GET /v1/status`: whether the operator has paused escrow movements. While
+/// paused, no refund or payout is planned or sent; funds stay in the escrows.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CoordinatorStatus {
+    pub escrow_paused: bool,
+    /// Why, as the operator stated it.
+    pub pause_reason: Option<String>,
+    /// When the pause was last turned on or off (RFC 3339).
+    pub changed_at: String,
+    /// The fee buffer an auction needs before it may open (0: optional).
+    #[serde(default)]
+    pub min_fee_buffer_zat: u64,
 }
 
 /// Round 1: one FROST signing commitment per spend, in `spends` order.

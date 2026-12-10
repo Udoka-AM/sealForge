@@ -11,6 +11,7 @@ type Item = { href: string; label: string; match: (p: string) => boolean };
 
 const ITEMS: Item[] = [
   { href: "/", label: "Auctions", match: (p) => p === "/" || p.startsWith("/a/") },
+  { href: "/gallery", label: "Gallery", match: (p) => p.startsWith("/gallery") },
   { href: "/verify", label: "Verify", match: (p) => p.startsWith("/verify") },
   {
     href: "/how-it-works",
@@ -21,7 +22,7 @@ const ITEMS: Item[] = [
 ];
 
 /** Top-bar links. The active page's pill glides between them. */
-export function NavLinks() {
+export function NavLinks({ extra = [] }: { extra?: { href: string; label: string }[] }) {
   const pathname = usePathname() ?? "/";
   const wallet = useWallet();
   const [organiser, setOrganiser] = useState(false);
@@ -39,6 +40,12 @@ export function NavLinks() {
     label: "Wallet",
     match: (p) => p.startsWith("/wallet"),
   });
+  for (const e of extra)
+    items.push({
+      href: e.href,
+      label: e.label,
+      match: (p) => p === e.href || p.startsWith(`${e.href}/`),
+    });
   if (organiser)
     items.push({
       href: "/console",

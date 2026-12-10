@@ -14,11 +14,12 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 sealforge-scan.workspace = true
+sealforge-core.workspace = true
 bip0039 = { version = "0.14", default-features = false, features = ["std"] }
 orchard = { workspace = true, features = ["circuit"] }
 zcash_client_backend = { workspace = true, features = ["orchard"] }
 zcash_keys.workspace = true
-zcash_primitives = { workspace = true, features = ["std", "circuits"] }
+zcash_primitives = { workspace = true, features = ["std", "circuits", "non-standard-fees"] }
 zcash_protocol.workspace = true
 zcash_address.workspace = true
 zcash_note_encryption = "0.5"

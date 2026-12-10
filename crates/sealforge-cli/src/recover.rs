@@ -304,7 +304,7 @@ pub fn cosign(
         &spends,
         &BatchRules {
             kind: BatchKind::Payout,
-            refund_total_due_zat: None,
+            published_result: false,
             payout_ua: Some(to.to_owned()),
             fee: None,
             fee_already_signed: false,

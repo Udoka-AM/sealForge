@@ -95,6 +95,17 @@ pub async fn create(
 ) -> Result<(StatusCode, Json<CreatedAuction>), ApiError> {
     let organiser = organiser_id(&state.db, &req.pubkey).await?;
     let input: CreateAuction = req.json()?;
+    // An escrow on another network would never be scanned, so bids sent to
+    // it would wait for a manual sweep. Refuse it outright.
+    if let Some(network) = state.settings.network {
+        if input.network != network {
+            return Err(ApiError::Validation(format!(
+                "this coordinator runs on {}; it can't run a {} auction",
+                validate::network_name(network),
+                validate::network_name(input.network)
+            )));
+        }
+    }
     validate::create_auction(&input)?;
     // The operator's fee, fixed for this auction from now on (issue #74).
     let (fee_bps, fee_ua) = match (state.settings.fee_bps, state.settings.fee_ua.as_deref()) {
@@ -357,8 +368,21 @@ pub async fn open(
             ));
         }
     }
-    // The fee buffer is optional (PRD Q8): fees come out of the escrow and the payout
-    // sweep absorbs them. It only matters for an auction that may end with no winners.
+    // Refunds reserve nothing for network fees: they come from the winners'
+    // payments and the organiser's fee buffer. An auction may end with no
+    // winners, so it opens only once the buffer is on chain (F19).
+    let min_buffer = state.settings.min_fee_buffer_zat;
+    if (row.fee_buffer_zat.max(0) as u64) < min_buffer {
+        return Err(ApiError::conflict(
+            "fee_buffer_required",
+            format!(
+                "send a fee buffer of at least {} zat to the escrow with memo SF1FEE:{} \
+                 (`sealforge auction fund-fees {}`) before opening; {} zat has arrived. It pays \
+                 the refunds' network fees if nobody wins, and what's unused returns with the payout",
+                min_buffer, row.code, row.code, row.fee_buffer_zat
+            ),
+        ));
+    }
     let tip = state
         .chain_tip()
         .ok_or_else(|| ApiError::Unavailable("chain height unknown; is the node synced?".into()))?;
@@ -393,6 +417,17 @@ pub async fn cancel(
     req: Signed,
 ) -> Result<Json<AuctionView>, ApiError> {
     let (organiser, row) = owned_auction(&state, &req, &code).await?;
+    // A fee buffer is already in the escrow, and a cancelled escrow isn't
+    // watched, so cancelling would strand it. Opening and letting the auction
+    // close unsold returns it with the payout.
+    if row.status == AuctionStatus::Ready && row.fee_buffer_zat > 0 {
+        return Err(ApiError::conflict(
+            "fee_buffer_received",
+            "the fee buffer is already in the escrow, and a cancelled escrow isn't watched, so \
+             cancelling would strand it. Open the auction instead: if nobody bids, it closes \
+             unsold and the buffer returns with the payout",
+        ));
+    }
     if row.status == AuctionStatus::Open {
         return Err(ApiError::conflict(
             "already_open",
@@ -454,13 +489,31 @@ pub async fn delete_draft(
 }
 
 /// `POST /v1/auctions/{code}/publish`: make the result public and reveal the
-/// escrow's incoming viewing key so anyone can recompute it (PRD AC6).
+/// escrow's incoming viewing key so anyone can recompute it (PRD AC6). If the
+/// organiser doesn't, the coordinator does at the auction's `publish_by`
+/// deadline (`closer::publish_overdue`).
 pub async fn publish(
     State(state): State<AppState>,
     Path(code): Path<String>,
     req: Signed,
 ) -> Result<Json<AuctionView>, ApiError> {
     let (organiser, row) = owned_auction(&state, &req, &code).await?;
+    publish_result(&state, &row, "organiser", Some(organiser)).await?;
+    let row = db::auction_by_code(&state.db, &code)
+        .await?
+        .ok_or(ApiError::NotFound)?;
+    Ok(Json(db::auction_view(&state.db, &row, true).await?))
+}
+
+/// Publish a closed auction's result: store the escrow's UIVK, move it to
+/// `published` and audit-log who did it (`organiser`, or `system` at the
+/// deadline). `409 status_changed` if it is no longer closed.
+pub(crate) async fn publish_result(
+    state: &AppState,
+    row: &AuctionRow,
+    actor_kind: &str,
+    actor_id: Option<Uuid>,
+) -> Result<(), ApiError> {
     if !can_transition(row.status, AuctionStatus::Published, Actor::Organiser) {
         return Err(invalid_transition(row.status, AuctionStatus::Published));
     }
@@ -504,15 +557,12 @@ pub async fn publish(
     db::audit(
         &mut *tx,
         Some(row.id),
-        "organiser",
-        Some(organiser),
+        actor_kind,
+        actor_id,
         "auction.transition",
         json!({ "from": row.status, "to": AuctionStatus::Published }),
     )
     .await?;
     tx.commit().await?;
-    let row = db::auction_by_code(&state.db, &code)
-        .await?
-        .ok_or(ApiError::NotFound)?;
-    Ok(Json(db::auction_view(&state.db, &row, true).await?))
+    Ok(())
 }

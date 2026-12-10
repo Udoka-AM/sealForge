@@ -8,6 +8,7 @@ pub mod config;
 pub mod db;
 pub mod error;
 pub mod lifecycle;
+pub mod pause;
 pub mod ratelimit;
 pub mod refunds;
 pub mod retention;
@@ -46,6 +47,32 @@ pub struct Settings {
     /// admin endpoints off. Only the digest is kept, and compared, so the
     /// comparison's timing says nothing about the token.
     pub admin_token_sha256: Option<[u8; 32]>,
+    /// The chain this coordinator scans (`SF_NETWORK`). Auctions for any
+    /// other network are refused: their escrows would never be scanned.
+    /// `None` (tests) accepts any network.
+    pub network: Option<sealforge_api::types::Network>,
+    /// The fee buffer an auction needs before it may open (0: optional).
+    pub min_fee_buffer_zat: u64,
+    /// How long after close the coordinator publishes a result the organiser
+    /// hasn't (`SF_PUBLISH_DEADLINE_HOURS`). `None` means
+    /// [`DEFAULT_PUBLISH_DEADLINE`].
+    pub publish_deadline: Option<std::time::Duration>,
+}
+
+/// The fee buffer a mainnet auction needs before it opens, unless
+/// `SF_MIN_FEE_BUFFER_ZAT` says otherwise: 0.05 ZEC, about 5,000 refund notes
+/// at ZIP 2009's marginal fee of 1,000 zatoshis (F19).
+pub const DEFAULT_MAINNET_FEE_BUFFER_ZAT: u64 = 5_000_000;
+/// The lowest `SF_MIN_FEE_BUFFER_ZAT` allowed on mainnet: 0.01 ZEC.
+pub const MIN_MAINNET_FEE_BUFFER_ZAT: u64 = 1_000_000;
+
+/// The publication deadline when none is configured: 24 hours after close.
+pub const DEFAULT_PUBLISH_DEADLINE: std::time::Duration = std::time::Duration::from_secs(24 * 3600);
+
+impl Settings {
+    pub fn publish_deadline(&self) -> std::time::Duration {
+        self.publish_deadline.unwrap_or(DEFAULT_PUBLISH_DEADLINE)
+    }
 }
 
 impl AppState {

@@ -7,7 +7,9 @@ The public documentation site is published with Mintlify at <https://docs.sealfo
 | Doc | Purpose |
 |---|---|
 | [THREAT-MODEL.md](THREAT-MODEL.md) | Trust assumptions, adversaries, protections, where each is enforced, known limits |
-| [SECURITY-REVIEW.md](SECURITY-REVIEW.md) | Security review: every finding (F1–F17) with its fix, tests and credit, key handling, open items |
+| [SECURITY-REVIEW.md](SECURITY-REVIEW.md) | Security review: every finding (F1–F18) with its fix, tests and credit, key handling, open items |
+| [TRUSTEES.md](TRUSTEES.md) | Trustee onboarding kit: what a trustee does and doesn't, the time it takes, security practices, the testnet rehearsal, and an invitation template |
+| [AUDIT.md](AUDIT.md) | Audit readiness package: the release candidate, scope (Tier 1 and Tier 2), the properties to check, known issues and accepted risks, build and test |
 | [05-BACKEND-SCHEMA.md](05-BACKEND-SCHEMA.md) | Tables, auth flow, validation, retention, migrations |
 | [DEPLOY-VPS.md](DEPLOY-VPS.md) | Hosting the stack on one server: layout, deploys, rollback, fee and admin configuration |
 | [VERSIONS.md](VERSIONS.md) | Pinned dependency versions and when each was verified |
@@ -23,6 +25,7 @@ The public documentation site is published with Mintlify at <https://docs.sealfo
 | [evidence/test-run.md](evidence/test-run.md) | Acceptance test run AC1–AC14, and the 25-bid testnet auction `K7GHHBC4GP` |
 | [evidence/test-inventory.md](evidence/test-inventory.md) | Generated list of every automated test, by crate and package |
 | [evidence/testnet-genesis.md](evidence/testnet-genesis.md) | The first testnet auction, `KE5DFF4PDA` (7 sealed bids, 4 units) |
+| [evidence/testnet-fee-check.md](evidence/testnet-fee-check.md) | The third testnet auction, `YA0SPKW0RA` (3 sealed bids, 1 unit): trustee checks, signed escrow address, ZIP 2009 fees |
 | [evidence/regtest-e2e.md](evidence/regtest-e2e.md) | A full auction on the local Zebra + Zaino regtest chain |
 | [evidence/audit-rescan.md](evidence/audit-rescan.md) | Independent chain audit (CLI and browser) and the tamper test |
 | [evidence/linkability.md](evidence/linkability.md) | Measured refund linkability (with `linkability.json`, `linkability.svg`) |

@@ -18,7 +18,7 @@ keywords: ["glossary", "terms"]
 | **DKG** | Distributed key generation. The three FROST rounds the trustees run to create the escrow's group key without any party holding the whole key |
 | **Dust** | The part of a refund below 0.0001 ZEC. Not sent; it leaves with the payout |
 | **Escrow** | The per-auction Unified Address (Orchard receiver only) whose spend key is FROST 2-of-3 |
-| **Fee buffer** | The organiser's optional `SF1FEE` deposit that pays escrow fees. The unused part returns with the payout |
+| **Fee buffer** | The organiser's `SF1FEE` deposit that pays the escrow's network fees, required before an auction opens (0.05 ZEC by default on mainnet), since refunds reserve nothing for fees. The unused part returns with the payout |
 | **FROST** | Flexible Round-Optimized Schnorr Threshold signatures ([RFC 9591](https://www.rfc-editor.org/rfc/rfc9591)). Here rerandomized, over RedPallas ([ZIP 312](https://zips.z.cash/zip-0312)) |
 | **Included bid** | A `valid` or `under_reserve` bid. It goes into the Merkle tree |
 | **Ironwood** | The shielded value pool introduced with NU6.3 ([ZIP 258](https://zips.z.cash/zip-0258)), using Orchard keys and receivers |

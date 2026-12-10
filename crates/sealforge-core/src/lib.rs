@@ -14,6 +14,7 @@ pub mod receipt;
 pub mod refunds;
 pub mod result;
 pub mod selection;
+pub mod zip317;
 pub mod zip321;
 
 pub use amount::Zatoshi;

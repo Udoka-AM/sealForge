@@ -59,6 +59,15 @@ function signingInputs(b: TrusteeBatch): string {
   ]);
 }
 
+/**
+ * The transaction a round 1 commits to: its sighash and every randomizer.
+ * Pinned when the nonces are drawn, so round 2 signs that same transaction and
+ * the coordinator can't pick the randomizers after seeing the commitments.
+ */
+function committedTransaction(b: TrusteeBatch): string {
+  return JSON.stringify([b.sighash.toLowerCase(), b.spends.map((s) => s.alpha.toLowerCase())]);
+}
+
 /** The coordinator showed the two signers different inputs: never sign this batch. */
 class Equivocation extends Error {}
 
@@ -155,7 +164,6 @@ async function checkTransaction(
     throw new Error(
       "Refusing to co-sign: the coordinator sent no escrow viewing key to check with.",
     );
-  let refundTotalDueZat: number | null = null;
   let chain: unknown;
   if (b.kind === "refund") {
     if (!lightwalletd)
@@ -163,7 +171,6 @@ async function checkTransaction(
         "Refund batches are checked against the chain. Set a lightwallet server you trust above, then check again.",
       );
     const result = await api<PublishedResult>("GET", `/v1/auctions/${code}/result`, null);
-    refundTotalDueZat = result.bids.reduce((sum, bid) => sum + bid.refund_due_zat, 0);
     chain = await refundChain(lightwalletd, code, signer.keyId, b, result);
   } else if (b.kind === "payout") {
     // An auction with a fee: the payout may carry it, once (issue #74). The
@@ -185,7 +192,6 @@ async function checkTransaction(
     escrowUa: view.escrow_ua,
     network: view.network,
     batch: b,
-    refundTotalDueZat,
     refundChain: chain,
   });
 }
@@ -202,6 +208,8 @@ export function TrusteeSigning({ code }: { code: string }) {
   const [error, setError] = useState<string | null>(null);
   // Round 1 nonces by batch id: in memory only, dropped the moment round 2 signs.
   const nonces = useRef(new Map<string, string[]>());
+  // The transaction each set of nonces was drawn for (committedTransaction).
+  const pinned = useRef(new Map<string, string>());
   // Shares this page already made, by batch id. A failed send is retried with
   // these exact bytes, and only for the exact same inputs: signing again with the
   // same nonces over different inputs would reveal this trustee's key share.
@@ -279,6 +287,12 @@ export function TrusteeSigning({ code }: { code: string }) {
             if (record) {
               shares = record.shares;
             } else if (mine && signer.slot !== undefined) {
+              // Round 2 signs only the transaction these nonces were drawn for.
+              if (pinned.current.get(b.id) !== committedTransaction(b))
+                throw equivocation(
+                  b.id,
+                  "the coordinator changed the transaction (its sighash or randomizers) after you committed to it.",
+                );
               // Between rounds (stream 2c): state what this page signs over,
               // and sign only once the co-signer has stated the same.
               const me = signer.slot;
@@ -338,6 +352,7 @@ export function TrusteeSigning({ code }: { code: string }) {
               // Consume the nonces before the shares leave this page.
               signed.current.set(b.id, { inputs, shares });
               nonces.current.delete(b.id);
+              pinned.current.delete(b.id);
             } else {
               return;
             }
@@ -369,12 +384,14 @@ export function TrusteeSigning({ code }: { code: string }) {
       // A fresh round: shares from an earlier, reset round are void.
       signed.current.delete(b.id);
       nonces.current.set(b.id, round1.nonces);
+      pinned.current.set(b.id, committedTransaction(b));
       await api("POST", `/v1/batches/${b.id}/commitments`, signer, {
         commitments: round1.commitments,
       });
       await load();
     } catch (e) {
       nonces.current.delete(b.id);
+      pinned.current.delete(b.id);
       setError(e instanceof Error ? e.message : "Couldn't send commitments.");
     } finally {
       setBusy((s) => {

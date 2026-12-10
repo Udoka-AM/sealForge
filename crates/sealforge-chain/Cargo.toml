@@ -12,6 +12,7 @@ authors.workspace = true
 [dependencies]
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
 sealforge-scan.workspace = true
+sealforge-core.workspace = true
 prost = "0.14"
 anyhow.workspace = true
 async-trait = "0.1"
@@ -28,7 +29,7 @@ zip321.workspace = true
 zcash_address.workspace = true
 zcash_client_sqlite = { workspace = true, features = ["orchard", "transparent-inputs", "serde"] }
 zcash_keys = { workspace = true, features = ["default", "unstable-frost"] }
-zcash_primitives = { workspace = true, features = ["default"] }
+zcash_primitives = { workspace = true, features = ["default", "non-standard-fees"] }
 zcash_proofs = { workspace = true, features = ["bundled-prover"], optional = true }
 # The seed type passed to zcash_client_backend's create_account, so it must
 # be the secrecy version librustzcash uses (0.8), not the newest.
@@ -44,7 +45,6 @@ dev-wallet = ["dep:zcash_proofs"]
 [dev-dependencies]
 rand.workspace = true
 sealforge-escrow = { workspace = true, features = ["address"] }
-sealforge-core.workspace = true
 hex.workspace = true
 serde_json.workspace = true
 

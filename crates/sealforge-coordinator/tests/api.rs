@@ -597,6 +597,210 @@ async fn admin_sets_the_fee_rate_before_the_auction_opens(db: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
+async fn admin_pauses_and_resumes_escrow_movements_publicly(db: PgPool) {
+    const TOKEN: &str = "test-admin-token-0123456789abcdef0123";
+    let state = AppState::new(
+        db.clone(),
+        Settings {
+            invite_codes: vec![INVITE.into()],
+            admin_token_sha256: Some({
+                use sha2::Digest;
+                sha2::Sha256::digest(TOKEN.as_bytes()).into()
+            }),
+            ..Default::default()
+        },
+    );
+    let api = Api {
+        app: routes::router(state.clone()),
+        state,
+    };
+    let pause = |token: Option<&str>, body: Value| {
+        let mut req = Request::builder()
+            .method(Method::POST)
+            .uri("/v1/admin/pause")
+            .header(header::CONTENT_TYPE, "application/json");
+        if let Some(t) = token {
+            req = req.header(header::AUTHORIZATION, format!("Bearer {t}"));
+        }
+        req.body(Body::from(body.to_string())).unwrap()
+    };
+    let status = || {
+        Request::builder()
+            .uri("/v1/status")
+            .body(Body::empty())
+            .unwrap()
+    };
+
+    // Not paused to begin with, and anyone can see that.
+    let (code, body) = api.send(status()).await;
+    assert_eq!(code, StatusCode::OK);
+    assert_eq!(body["escrow_paused"], false);
+
+    // Only the operator can pause, and only with a reason.
+    let on = json!({ "paused": true, "reason": "investigating a failed refund" });
+    assert_eq!(
+        api.send(pause(None, on.clone())).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    let (code, _) = api
+        .send(pause(Some(TOKEN), json!({ "paused": true })))
+        .await;
+    assert_eq!(code, StatusCode::UNPROCESSABLE_ENTITY);
+    let long = "x".repeat(281);
+    let (code, _) = api
+        .send(pause(
+            Some(TOKEN),
+            json!({ "paused": true, "reason": long }),
+        ))
+        .await;
+    assert_eq!(code, StatusCode::UNPROCESSABLE_ENTITY);
+
+    let (code, body) = api.send(pause(Some(TOKEN), on)).await;
+    assert_eq!(code, StatusCode::OK, "{body}");
+    assert_eq!(body["escrow_paused"], true);
+    let (_, body) = api.send(status()).await;
+    assert_eq!(
+        (&body["escrow_paused"], &body["pause_reason"]),
+        (&json!(true), &json!("investigating a failed refund"))
+    );
+    assert!(sealforge_coordinator::pause::is_paused(&db).await.unwrap());
+
+    // Resuming clears it; both changes are in the audit log as the admin's.
+    let (code, body) = api
+        .send(pause(Some(TOKEN), json!({ "paused": false })))
+        .await;
+    assert_eq!(code, StatusCode::OK, "{body}");
+    assert_eq!(body["escrow_paused"], false);
+    let actions: Vec<(String, String)> = sqlx::query_as(
+        "SELECT action, actor_kind FROM audit_log WHERE action LIKE 'escrow.%' ORDER BY id",
+    )
+    .fetch_all(&db)
+    .await
+    .unwrap();
+    assert_eq!(
+        actions,
+        vec![
+            ("escrow.paused".into(), "admin".into()),
+            ("escrow.resumed".into(), "admin".into())
+        ]
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_coordinator_only_creates_auctions_for_its_own_network(db: PgPool) {
+    let state = AppState::new(
+        db,
+        Settings {
+            invite_codes: vec![INVITE.into()],
+            data_key: Some("test-data-key".into()),
+            network: Some(sealforge_api::types::Network::Testnet),
+            ..Default::default()
+        },
+    );
+    let api = Api {
+        app: routes::router(state.clone()),
+        state,
+    };
+    let k = key(1);
+    api.register(&k).await;
+    // Its own network: created.
+    api.create_auction(&k).await;
+    // Another network, even with an otherwise valid request: refused, so no
+    // escrow exists that this coordinator would never scan.
+    for network in ["mainnet", "regtest"] {
+        let mut input = auction_input();
+        input["network"] = json!(network);
+        let (status, body) = api
+            .signed(&k, Method::POST, "/v1/auctions", Some(input))
+            .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+        assert!(
+            body.to_string().contains(&format!(
+                "runs on testnet; it can't run a {network} auction"
+            )),
+            "{body}"
+        );
+    }
+}
+
+/// F19: refunds reserve nothing for network fees, so an auction opens only
+/// once the organiser's fee buffer is on chain; once it is, the auction can't
+/// be cancelled (a cancelled escrow isn't watched, so the buffer would strand).
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_auction_opens_only_with_its_fee_buffer_and_then_cant_be_cancelled(db: PgPool) {
+    let state = AppState::new(
+        db.clone(),
+        Settings {
+            invite_codes: vec![INVITE.into()],
+            data_key: Some("test-data-key".into()),
+            min_fee_buffer_zat: 1_000_000,
+            ..Default::default()
+        },
+    );
+    let api = Api {
+        app: routes::router(state.clone()),
+        state,
+    };
+    let k = key(1);
+    api.register(&k).await;
+    let code = api.create_auction(&k).await.auction.code;
+    let path = format!("/v1/auctions/{code}");
+    mark_ready_unverified(&db, &code).await;
+    mark_escrow_verified(&db, &code).await;
+    api.state.set_chain_tip(3_900_000);
+
+    // The requirement is public.
+    let (_, status) = api.public("/v1/status").await;
+    assert_eq!(status["min_fee_buffer_zat"], 1_000_000);
+
+    // No buffer, then too little: refused, saying how much and with which memo.
+    let set_buffer = |zat: i64| {
+        let db = db.clone();
+        let code = code.clone();
+        async move {
+            sqlx::query("UPDATE auctions SET fee_buffer_zat = $2 WHERE code = $1")
+                .bind(&code)
+                .bind(zat)
+                .execute(&db)
+                .await
+                .unwrap();
+        }
+    };
+    let (status, body) = api
+        .signed(&k, Method::POST, &format!("{path}/open"), None)
+        .await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert_eq!(body["code"], "fee_buffer_required");
+    assert!(
+        body.to_string().contains(&format!("SF1FEE:{code}")),
+        "{body}"
+    );
+    set_buffer(999_999).await;
+    let (status, body) = api
+        .signed(&k, Method::POST, &format!("{path}/open"), None)
+        .await;
+    assert_eq!(
+        (status, body["code"].as_str()),
+        (StatusCode::CONFLICT, Some("fee_buffer_required"))
+    );
+
+    // With a buffer on chain, cancelling would strand it: refused.
+    let (status, body) = api
+        .signed(&k, Method::POST, &format!("{path}/cancel"), None)
+        .await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert_eq!(body["code"], "fee_buffer_received");
+
+    // Enough: it opens.
+    set_buffer(1_000_000).await;
+    let (status, body) = api
+        .signed(&k, Method::POST, &format!("{path}/open"), None)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["status"], "open");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
 async fn admin_endpoints_are_off_without_a_token(db: PgPool) {
     let api = Api::new(db);
     let k = key(1);

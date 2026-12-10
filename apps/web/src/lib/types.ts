@@ -57,6 +57,8 @@ export interface AuctionView {
   fee_bps?: number;
   /** Where the fee is paid. */
   fee_ua?: string | null;
+  /** While closed: when the coordinator publishes the result itself if the organiser hasn't (RFC 3339). */
+  publish_by?: string | null;
 }
 
 export interface TrusteeInvite {
@@ -89,6 +91,14 @@ export interface CreatedAuction {
 /** GET /v1/chain */
 export interface ChainView {
   tip: number | null;
+}
+
+/** `GET /v1/status`: whether the operator has paused escrow movements. */
+export interface CoordinatorStatus {
+  escrow_paused: boolean;
+  pause_reason: string | null;
+  /** RFC 3339. */
+  changed_at: string;
 }
 
 /** GET /v1/auctions/{code}/refunds (aggregates only). */
