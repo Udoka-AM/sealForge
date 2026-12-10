@@ -61,6 +61,8 @@ Resume with `{"paused": false}`. The pause is kept in the database, so restartin
 
 The coordinator limits each client's reads and writes (`SF_RATE_LIMIT_READS_PER_MIN`, `SF_RATE_LIMIT_WRITES_PER_MIN`). It only sees the web container, so the web app's proxy passes the visitor's address (Cloudflare's `CF-Connecting-IP`) in `x-forwarded-for`, and `SF_CLIENT_IP_HEADER=x-forwarded-for` tells the coordinator to use it. The address is hashed with a key drawn at startup and never stored or logged. The coordinator isn't published on any port, so only the proxy can set that header.
 
+The gRPC-web proxy (`envoy`) has limits for the whole proxy, set in [infra/envoy-tls.yaml](../infra/envoy-tls.yaml): 300 s per call, 60 s with no data, 20 calls a second on average in bursts of 200, and 64 calls in flight upstream. Envoy can't tell visitors apart, because cloudflared carries them all over the same connections. For a limit per visitor, add a Cloudflare rate-limiting rule for the `SF_LWD_HOST` hostname (Security → WAF → Rate limiting rules; for example, 300 requests per 10 seconds per IP). The browser wallet asks for 400 blocks a call and retries after a refusal, so normal use stays well under it.
+
 ## Deploy a new version
 
 A deploy restarts the live site. Do it on purpose, not as a side effect.
