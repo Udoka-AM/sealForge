@@ -17,7 +17,7 @@
     "@sealforge/shieldramp": "workspace:*",
     "idb-keyval": "^6.3.0",
     "lucide-react": "^1.81.0",
-    "motion": "^14",
+    "motion": "^15",
     "next": "16.4.6",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
