@@ -14,14 +14,16 @@ One row per component. Labels are defined in the [docs index](/#status-labels). 
 
 | Component | Status | Where it ran / evidence |
 |---|---|---|
-| Bid memo, commitments, selection, clearing, Merkle tree (`sealforge-core`) | `Testnet` | `KE5DFF4PDA`, `K7GHHBC4GP` ([06 Verification](/verification#testnet-record)) |
-| Deposit mode (amount is the bid) | `Regtest` | [evidence/regtest-e2e.md](https://github.com/Udoka-AM/sealForge/blob/main/docs/evidence/regtest-e2e.md). Both testnet auctions used sealed-reveal mode |
-| Sealed-reveal mode (commit-reveal) | `Testnet` | `KE5DFF4PDA`, `K7GHHBC4GP` |
-| FROST 2-of-3 DKG through the coordinator relay | `Testnet` | Both testnet auctions. `dkg_e2e` |
-| Rerandomized FROST signing of Ironwood spends via PCZT | `Testnet` | Every refund and payout in both testnet auctions |
-| Refund planner (canonical notes, delays, mixed batches) | `Testnet` | `KE5DFF4PDA`: 19 notes / 2 tx. `K7GHHBC4GP`: 73 notes / 5 tx |
-| Independent chain audit, CLI (`sealforge-audit`) | `Testnet` | Both testnet auctions, against `testnet.zec.rocks` |
-| Independent chain audit, browser (WASM scanner + auditor over gRPC-web) | `Testnet` | `KE5DFF4PDA` |
+| Bid memo, commitments, selection, clearing, Merkle tree (`sealforge-core`) | `Testnet` | `KE5DFF4PDA`, `K7GHHBC4GP`, `YA0SPKW0RA` ([06 Verification](/verification#testnet-record)) |
+| Deposit mode (amount is the bid) | `Regtest` | [evidence/regtest-e2e.md](https://github.com/Udoka-AM/sealForge/blob/main/docs/evidence/regtest-e2e.md). All three testnet auctions used sealed-reveal mode |
+| Sealed-reveal mode (commit-reveal) | `Testnet` | `KE5DFF4PDA`, `K7GHHBC4GP`, `YA0SPKW0RA` |
+| FROST 2-of-3 DKG through the coordinator relay | `Testnet` | All three testnet auctions. `dkg_e2e` |
+| Rerandomized FROST signing of Ironwood spends via PCZT | `Testnet` | Every refund and payout in all three testnet auctions |
+| Trustee checks before signing (PCZT decoded, batch rules, each refund checked against the chain and the trustee's ledger) | `Testnet` | `YA0SPKW0RA`, CLI trustees ([evidence](https://github.com/Udoka-AM/sealForge/blob/main/docs/evidence/testnet-fee-check.md)). Regtest: [evidence/regtest-e2e.md](https://github.com/Udoka-AM/sealForge/blob/main/docs/evidence/regtest-e2e.md) |
+| Escrow address signed by each trustee, checked before bidding and by both auditors | `Testnet` | `YA0SPKW0RA`: verified by the CLI and browser audits |
+| Refund planner (canonical notes, delays, mixed batches) | `Testnet` | `KE5DFF4PDA`: 19 notes / 2 tx. `K7GHHBC4GP`: 73 notes / 5 tx. `YA0SPKW0RA`: 5 notes / 2 tx |
+| Independent chain audit, CLI (`sealforge-audit`) | `Testnet` | All three testnet auctions, against `testnet.zec.rocks` |
+| Independent chain audit, browser (WASM scanner + auditor over gRPC-web) | `Testnet` | `KE5DFF4PDA`, `YA0SPKW0RA` |
 | Receipt inclusion check (`/verify`) | `Testnet` | `KE5DFF4PDA` bidder 3 |
 | In-browser wallet (`sealforge-wallet`, librustzcash in WASM) | `Testnet` | Private sealed auction `VRQA54RNWG` ([WALLET-INTEGRATION.md](https://github.com/Udoka-AM/sealForge/blob/main/docs/WALLET-INTEGRATION.md#verified-2026-10-17-testnet)) |
 | Embed widget (`apps/web/public/embed.js`) | `Tested` (manual) | No automated test |

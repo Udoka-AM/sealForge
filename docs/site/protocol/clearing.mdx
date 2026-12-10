@@ -4,7 +4,7 @@ description: "Uniform-price and first-price clearing: eligibility, the canonical
 keywords: ["clearing", "uniform price", "first price", "determinism"]
 ---
 
-Status: `Testnet` (uniform price). First price is `Tested` only: both testnet auctions were uniform price.
+Status: `Testnet` (uniform price). First price is `Tested` only: all three testnet auctions were uniform price.
 
 Code: `crates/sealforge-core/src/clearing.rs` `clear`, called only through `crates/sealforge-core/src/result.rs` `compute_result`, which also builds the Merkle root. The coordinator, the CLI auditor and the WASM auditor all call `compute_result`.
 

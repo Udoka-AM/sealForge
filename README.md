@@ -60,7 +60,7 @@ viewing key: the evidence does not depend on our servers.
 |---|---|
 | **Try it** | [sealforge.auction](https://sealforge.auction) — Zcash testnet, no signup |
 | **Read the docs** | [docs.sealforge.auction](https://docs.sealforge.auction) — protocol spec, Zcash integration reference, security, verification, guides and API ([source](docs/site)) |
-| **Audit a real auction** | [25 bids, 10 units](https://sealforge.auction/audit/K7GHHBC4GP) · [7 bids, 4 winners](https://sealforge.auction/audit/KE5DFF4PDA) — press **Rescan the chain in my browser** and recompute it yourself |
+| **Audit a real auction** | [25 bids, 10 units](https://sealforge.auction/audit/K7GHHBC4GP) · [7 bids, 4 winners](https://sealforge.auction/audit/KE5DFF4PDA) · [3 bids, one never revealed](https://sealforge.auction/audit/YA0SPKW0RA) — press **Rescan the chain in my browser** and recompute it yourself |
 | **Why it matters commercially** | [docs/BUSINESS.md](docs/BUSINESS.md) |
 | **What it does, in product terms** | [docs/PRODUCT.md](docs/PRODUCT.md) |
 | **What is shipped, and what is sequenced** | [Status](#status) |
@@ -76,6 +76,7 @@ Everything below ran on real Zcash chains with real shielded transactions and re
 |---|---|
 | **The first auction on public testnet**, live at [sealforge.auction](https://sealforge.auction/audit/KE5DFF4PDA): 7 sealed bids, reveals, uniform price, 2 refund transactions and a payout, each signed by a different pair of trustees, settled, with the chain audit matching from the CLI and in the browser | [docs/evidence/testnet-genesis.md](docs/evidence/testnet-genesis.md) |
 | **25 sealed bids on testnet**, settled, plus the test plan run: 12 of 14 acceptance criteria pass. The remaining two cover ShieldRamp, which settles real assets and so is sequenced behind mainnet | [docs/evidence/test-run.md](docs/evidence/test-run.md) |
+| **A third testnet auction, with the checks added since**: 3 sealed bids, one never revealed and refunded in full; every signing trustee decoded each transaction and checked each refund against the chain; the escrow address signed by all three trustees; refunds and payout at ZIP 2009's 1,000 zatoshis per action; the chain audit matching from the CLI and in the browser | [docs/evidence/testnet-fee-check.md](docs/evidence/testnet-fee-check.md) |
 | **The whole bidder journey with the built-in wallet** on testnet: restore, pay the deposit, reveal, win, receive the refund at the bid's own address | [docs/WALLET-INTEGRATION.md](docs/WALLET-INTEGRATION.md) |
 | A whole auction: bids → auto-close → publish → 2-of-3 signed refunds → payout → settled | [docs/evidence/regtest-e2e.md](docs/evidence/regtest-e2e.md) |
 | The same lifecycle driven from the browser console, with a trustee signing in the browser (FROST in WebAssembly) | [regtest-e2e.md › console](docs/evidence/regtest-e2e.md#the-whole-lifecycle-from-the-console-task-310) |
