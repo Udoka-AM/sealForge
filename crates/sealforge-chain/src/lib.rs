@@ -25,6 +25,11 @@ pub async fn connect(url: &str) -> anyhow::Result<Client> {
     let mut endpoint = tonic::transport::Channel::from_shared(url.to_owned())?;
     if url.starts_with("https://") {
         // Several TLS backends are compiled in across the workspace; pick one.
+        // rustls 0.23.48 deprecates the ring provider because it has no
+        // post-quantum key exchange. This link carries public chain data and
+        // broadcasts of transactions that are already signed, so ring stays
+        // until the workspace moves to aws-lc-rs as a whole.
+        #[allow(deprecated)]
         let _ = rustls::crypto::ring::default_provider().install_default();
         endpoint =
             endpoint.tls_config(tonic::transport::ClientTlsConfig::new().with_webpki_roots())?;
