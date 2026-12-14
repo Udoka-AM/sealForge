@@ -280,11 +280,10 @@ dependencies = [
 
 [[package]]
 name = "bip0039"
-version = "0.14.2"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d58339ddac546e13214a6eea1318459d27068439565105257929527f023f38ed"
+checksum = "ae9eabf1f08cec88fbbf154063760c754f208386816286bd92ffd8028b7bfd34"
 dependencies = [
- "anyhow",
  "hmac",
  "pbkdf2",
  "phf",
@@ -393,6 +392,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2f6c7dbe95a6ed67ad9f18e57daf93a2f034c524b99fd2b76d18fdfeb6660aa"
 dependencies = [
  "hybrid-array",
+ "zeroize",
 ]
 
 [[package]]
@@ -970,6 +970,7 @@ dependencies = [
  "const-oid 0.10.3",
  "crypto-common 0.2.2",
  "ctutils",
+ "zeroize",
 ]
 
 [[package]]
