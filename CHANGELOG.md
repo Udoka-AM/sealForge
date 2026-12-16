@@ -6,6 +6,7 @@ All notable changes to sealForge are recorded here. The format follows [Keep a C
 
 ### Added
 
+- Evidence for the fourth testnet auction, `99GY0SKBWY`, the first under NU8 (`docs/evidence/nu8.md`): three sealed bids, one never revealed; refunds and payout co-signed after the trustee checks and mined at ZIP 2009's rate; the CLI and browser audits match. `docs/VERSIONS.md` marks the librustzcash pin verified against NU8 testnet. `fee_census` skips version 7 coinbase transactions, which have no fee to tally.
 - Gallery storefront redesign at `/gallery` (collection content in `apps/web/src/content/gallery-collection.ts`, operations in `docs/GALLERY-OPERATIONS.md`).
 - Gallery photographs replace the placeholder works, priced in ZEC. Orders are emailed to the seller (`POST /api/gallery/orders`, Resend) with the amount and payment memo to look for; the page no longer claims on-chain verification, and the unused payment-verifier route is removed.
 - Gallery redesign: a dark room with scroll, reveal and hover motion (off under reduced motion). Each work opens with a short description, and prices show ZEC with an indicative USD conversion fetched on the server and cached for ten minutes (ZEC alone if the rate is unavailable). The seller contact is now business@sealforge.auction instead of a Signal username. Gallery styles moved out of `globals.css` into `components/gallery/gallery.css`.
