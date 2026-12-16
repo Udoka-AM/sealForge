@@ -1,9 +1,9 @@
 {
   "crate": "sealforge-auditor",
   "version": "0.2.0-rc.1",
-  "git_commit": "44badad759e4cd6a86d3345faca1ae632c325db5",
+  "git_commit": "cf624b62b2cba60a715eee12c3f7c9c0a91be2d3",
   "source_dirty": false,
   "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)",
   "wasm_bindgen": "0.2.129",
-  "wasm_sha256": "e3962f7f1d707f799f5116680a9d56937fd480cb5b989375b4cc7c0847b3f725"
+  "wasm_sha256": "6d2ccc8b6fb1a46668ee429bb12769a322ca65039a26e8ebc639a5aa077c4963"
 }

@@ -181,8 +181,9 @@ fn add(total: &mut u64, value: u64) -> Result<(), TxError> {
 fn check_spend_structure(
     index: usize,
     spend: &orchard::pczt::Spend,
-    anchor: &Anchor,
-    anchor_deferred: bool,
+    // sealForge: orchard 0.17 marks a deferred anchor (ZIP 374) as `None`
+    // instead of a separate flag.
+    anchor: Option<&Anchor>,
 ) -> Result<(), TxError> {
     if spend.dummy_sk().is_some() {
         return Err(TxError::Refused(format!(
@@ -190,7 +191,7 @@ fn check_spend_structure(
         )));
     }
     let value = spend.value().map(|v| v.inner()).unwrap_or_default();
-    let (false, Some(witness), true) = (anchor_deferred, spend.witness(), value > 0) else {
+    let (Some(anchor), Some(witness), true) = (anchor, spend.witness(), value > 0) else {
         return Ok(());
     };
     let incomplete = || TxError::Refused(format!("action {index}: incomplete spent note"));
@@ -418,7 +419,9 @@ pub fn analyze_at(
     let external_ivk = PreparedIncomingViewingKey::new(&fvk.to_ivk(Scope::External));
     let internal_ivk = PreparedIncomingViewingKey::new(&fvk.to_ivk(Scope::Internal));
 
-    Signer::new(pczt.clone()).sign_ironwood_with(|_, bundle, _| -> Result<(), TxError> {
+    let signer =
+        Signer::new(pczt.clone()).map_err(|e| format!("the PCZT cannot be signed: {e}"))?;
+    signer.sign_ironwood_with(|_, bundle, _| -> Result<(), TxError> {
         let refuse = |what: &str, error: &dyn std::fmt::Debug| {
             TxError::Refused(format!("{what}: {error:?}"))
         };
@@ -426,7 +429,6 @@ pub fn analyze_at(
             .verify_cross_address_restriction()
             .map_err(|e| refuse("cross-address check failed", &e))?;
         let anchor = *bundle.anchor();
-        let anchor_deferred = *bundle.anchor_deferred();
         let bundle_version = *bundle.bundle_version();
         value_balance = Some(
             i64::try_from(*bundle.value_sum())
@@ -435,7 +437,7 @@ pub fn analyze_at(
         for (index, action) in bundle.actions().iter().enumerate() {
             let spend = action.spend();
             let output = action.output();
-            check_spend_structure(index, spend, &anchor, anchor_deferred)?;
+            check_spend_structure(index, spend, anchor.as_ref())?;
             // The value commitment only binds this action's net value. The
             // note checks below are what bind the claimed values and recipient.
             action

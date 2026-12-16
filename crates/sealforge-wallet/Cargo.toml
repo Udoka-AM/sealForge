@@ -15,7 +15,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 sealforge-scan.workspace = true
 sealforge-core.workspace = true
-bip0039 = { version = "0.14", default-features = false, features = ["std"] }
+bip0039 = { version = "0.15", default-features = false, features = ["std"] }
 orchard = { workspace = true, features = ["circuit"] }
 zcash_client_backend = { workspace = true, features = ["orchard"] }
 zcash_keys.workspace = true

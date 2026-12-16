@@ -164,17 +164,10 @@ pub fn orchard_receiver(ua: &str) -> Option<[u8; 43]> {
 /// (ZIP 244: the txid doesn't cover signatures). What a trustee's ledger keys
 /// its signed batches by.
 pub fn batch_txid(pczt_bytes: &[u8]) -> Result<[u8; 32], Refusal> {
-    use zcash_primitives::transaction::txid::{to_txid, TxIdDigester};
     let pczt = pczt_io::parse(pczt_bytes).map_err(|e| refuse("structure", e.to_string()))?;
-    let effects = pczt
-        .into_effects()
+    let txid = pczt
+        .txid()
         .map_err(|e| refuse("structure", format!("incomplete transaction: {e:?}")))?;
-    let txid = to_txid(
-        effects.version(),
-        effects.consensus_branch_id(),
-        &effects.digest(TxIdDigester),
-    )
-    .ok_or_else(|| refuse("structure", "transaction version has no ZIP 244 txid"))?;
     Ok(*txid.as_ref())
 }
 
@@ -183,6 +176,7 @@ fn spends_to_sign(pczt: &pczt::Pczt) -> Result<Vec<(usize, [u8; 32])>, Refusal> 
     use ff::PrimeField;
     let mut found = Vec::new();
     pczt::roles::low_level_signer::Signer::new(pczt.clone())
+        .map_err(|e| refuse("structure", format!("the PCZT cannot be signed: {e}")))?
         .sign_ironwood_with(|_, bundle, _| -> Result<(), pczt_io::TxError> {
             for (index, action) in bundle.actions().iter().enumerate() {
                 if action.spend().spend_auth_sig().is_none() {
@@ -215,7 +209,8 @@ pub fn verify_batch(
         let message = e.to_string();
         refuse(crate::refusal_class(&message), message)
     })?;
-    let sighash = pczt_io::sighash(&pczt).map_err(|e| refuse("structure", e.to_string()))?;
+    let sighash =
+        pczt_io::sighash(&pczt, network).map_err(|e| refuse("structure", e.to_string()))?;
     if &sighash != presented_sighash {
         return Err(refuse(
             "sighash",

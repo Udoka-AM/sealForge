@@ -15,20 +15,10 @@ pub enum ChainParams {
 
 impl ChainParams {
     pub fn regtest() -> Self {
-        let one = Some(BlockHeight::from_u32(1));
-        Self::Regtest(LocalNetwork {
-            overwinter: one,
-            sapling: one,
-            blossom: one,
-            heartwood: one,
-            canopy: one,
-            nu5: one,
-            nu6: one,
-            nu6_1: one,
-            nu6_2: one,
-            nu6_3: one,
-            nu7: None,
-        })
+        Self::Regtest(
+            LocalNetwork::new(&[(NetworkUpgrade::Nu6_3, BlockHeight::from_u32(1))])
+                .expect("upgrades through NU6.3 activate in order"),
+        )
     }
 }
 

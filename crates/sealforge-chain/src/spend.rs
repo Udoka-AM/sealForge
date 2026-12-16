@@ -93,14 +93,18 @@ impl From<pczt::roles::low_level_signer::OrchardParseError> for SignError {
     }
 }
 
-impl From<SignError> for anyhow::Error {
-    fn from(e: SignError) -> Self {
-        match e {
-            SignError::Parse(p) => anyhow!("PCZT Ironwood bundle: {p:?}"),
-            SignError::Other(o) => o,
+impl std::fmt::Display for SignError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            SignError::Parse(p) => write!(f, "PCZT Ironwood bundle: {p:?}"),
+            SignError::Other(o) => write!(f, "{o:#}"),
         }
     }
 }
+
+// pczt's low-level signer wraps a callback's error in its own `Error<E>`,
+// which converts into `anyhow::Error` only when `E` is an error type.
+impl std::error::Error for SignError {}
 
 type EscrowProposal = Proposal<FeeRule, <Db as InputSource>::NoteRef>;
 
@@ -516,16 +520,21 @@ impl EscrowWallet {
             .finalize_io(rng())
             .map_err(|e| anyhow!("IO finalizer: {e:?}"))?;
         let pczt = Prover::new(pczt)
+            .map_err(|e| anyhow!("proving: {e:?}"))?
             .create_ironwood_proof(rng(), &ProvingKey::build(circuit()))
             .map_err(|e| anyhow!("proving: {e:?}"))?
             .finish();
 
-        let signer = Signer::new(pczt).map_err(|e| anyhow!("signer: {e:?}"))?;
-        let sighash = signer.shielded_sighash();
+        let signer =
+            Signer::new(pczt, params.network_type()).map_err(|e| anyhow!("signer: {e:?}"))?;
+        let sighash = signer
+            .shielded_sighash()
+            .map_err(|e| anyhow!("sighash: {e:?}"))?;
         let pczt = signer.finish();
 
         let mut spends = Vec::new();
         let pczt = low_level_signer::Signer::new(pczt)
+            .map_err(|e| anyhow!("signer: {e:?}"))?
             .sign_ironwood_with(|_, bundle, _| -> Result<(), SignError> {
                 for (index, action) in bundle.actions_mut().iter().enumerate() {
                     // Dummy spends were signed by the IO finalizer; the rest are escrow notes.
@@ -589,6 +598,7 @@ pub fn apply_signatures(
     signatures: &[(usize, [u8; 64])],
 ) -> anyhow::Result<Pczt> {
     Ok(low_level_signer::Signer::new(pczt)
+        .map_err(|e| anyhow!("signer: {e:?}"))?
         .sign_ironwood_with(|_, bundle, _| -> Result<(), SignError> {
             let actions = bundle.actions_mut();
             for (index, sig) in signatures {
