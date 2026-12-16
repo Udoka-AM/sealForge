@@ -14,4 +14,10 @@ Nothing was spent. The escrow wallet, the browser wallet and the CLI build their
 
 ## After the upgrade
 
-AFTER_UPGRADE
+Built from `cf624b6` (librustzcash `main` at `3479db4`), the same wallet sent the same payment to itself on 2026-12-16. The node accepted it and it was mined:
+
+- txid `b7454e19f77ed3c9fd7db9e53c916ed7ee439233838cf83bccffd6cef8b39cee`, block 4,750,130, two actions, fee 2,000 zatoshis (ZIP 2009's rate).
+
+The first, refused transaction had locked the wallet's notes until its expiry height (4,750,125); the wallet released them at that height, as it does for any transaction that is never mined.
+
+Still to run under NU8: a full testnet auction (bids, a bid never revealed, refunds and the payout, signed by the trustee checks), and the browser Audit rescan of mainnet past block 3,685,000 once mainnet activates.
