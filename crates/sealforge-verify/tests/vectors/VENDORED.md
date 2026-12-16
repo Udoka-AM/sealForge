@@ -17,3 +17,10 @@ sealForge is a listed maintainer on frost-zec#7. To update:
 Embargoed cases (sent privately to the frost-zec#7 maintainers before
 publication) must not be committed here or run in public CI until frost-zec
 publishes them. Run them locally against a private copy.
+
+Known fixture defect: in `user-address-not-the-one-paid` and
+`user-address-other-network`, the accepted PCZT's change output carries the
+payee's `user_address`. Since librustzcash#3689
+(ZIP 374), pczt's Signer refuses that, so the test expects the refusal for that
+output instead of the sighash (`CHANGE_NAMED_AS_PAYEE` in
+`tests/tamper_vectors.rs`). To be regenerated upstream (frost-zec#7).

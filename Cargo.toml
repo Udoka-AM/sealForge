@@ -66,20 +66,22 @@ crypto_box = { version = "0.9", features = ["seal"] }
 toml = "1.2"
 sealforge-coordinator = { path = "crates/sealforge-coordinator" }
 
-# Zcash and FROST crates, upgraded together; see docs/VERSIONS.md. librustzcash
+# Zcash and FROST crates, upgraded together; see docs/VERSIONS.md. Until the
+# NU8 releases of every librustzcash crate are out, they come from one commit
+# ([patch.crates-io] below). librustzcash
 # crates are declared without default features so the WASM crates can stay lean;
 # each member names the features it uses.
-zcash_protocol = { version = "0.11.0", features = ["local-consensus"] }
-zcash_address = "0.14.0"
+zcash_protocol = { version = "0.12.0", features = ["local-consensus"] }
+zcash_address = "0.15.0"
 zcash_client_backend = { version = "0.25.0", default-features = false }
 zcash_client_sqlite = "0.23.0"
 tonic = "0.14"
-zcash_keys = { version = "0.17.0", default-features = false, features = ["orchard"] }
-zcash_primitives = { version = "0.31.1", default-features = false }
-zcash_proofs = "0.31.0"
-zip321 = "0.10.0"
+zcash_keys = { version = "0.18.0", default-features = false, features = ["orchard"] }
+zcash_primitives = { version = "0.32.0", default-features = false }
+zcash_proofs = "0.32.0"
+zip321 = "0.11.0"
 pczt = "0.10.0"
-orchard = { version = "0.16", default-features = false, features = ["std"] }
+orchard = { version = "0.17", default-features = false, features = ["std"] }
 pasta_curves = "0.6"
 reddsa = "0.6.1"
 # FROST(Pallas, BLAKE2b-512) ciphersuite. ZF removed it from reddsa 0.6 and has not
@@ -88,6 +90,28 @@ reddsa = "0.6.1"
 reddsa-frost = { package = "reddsa", version = "=0.5.2", features = ["frost"] }
 frost-rerandomized = "=3.0.0"
 rand = "0.8"
+
+# NU8 (consensus branch 0x42E13092; testnet from block 4,726,000, mainnet from
+# 3,685,000). zcash_protocol, zcash_primitives and orchard have NU8 releases, but
+# zcash_client_backend, zcash_client_sqlite and pczt do not yet, and those need
+# the new ones. Every librustzcash crate comes from the same commit of its main
+# branch so their types stay one. Remove this section once the wallet crates and
+# pczt are released (docs/VERSIONS.md).
+[patch.crates-io]
+equihash = { git = "https://github.com/zcash/librustzcash", rev = "3479db432b4bf51a87d0d73c426c8963d82f7418" }
+f4jumble = { git = "https://github.com/zcash/librustzcash", rev = "3479db432b4bf51a87d0d73c426c8963d82f7418" }
+pczt = { git = "https://github.com/zcash/librustzcash", rev = "3479db432b4bf51a87d0d73c426c8963d82f7418" }
+zcash_address = { git = "https://github.com/zcash/librustzcash", rev = "3479db432b4bf51a87d0d73c426c8963d82f7418" }
+zcash_client_backend = { git = "https://github.com/zcash/librustzcash", rev = "3479db432b4bf51a87d0d73c426c8963d82f7418" }
+zcash_client_sqlite = { git = "https://github.com/zcash/librustzcash", rev = "3479db432b4bf51a87d0d73c426c8963d82f7418" }
+zcash_encoding = { git = "https://github.com/zcash/librustzcash", rev = "3479db432b4bf51a87d0d73c426c8963d82f7418" }
+zcash_keys = { git = "https://github.com/zcash/librustzcash", rev = "3479db432b4bf51a87d0d73c426c8963d82f7418" }
+zcash_pool_migration = { git = "https://github.com/zcash/librustzcash", rev = "3479db432b4bf51a87d0d73c426c8963d82f7418" }
+zcash_primitives = { git = "https://github.com/zcash/librustzcash", rev = "3479db432b4bf51a87d0d73c426c8963d82f7418" }
+zcash_proofs = { git = "https://github.com/zcash/librustzcash", rev = "3479db432b4bf51a87d0d73c426c8963d82f7418" }
+zcash_protocol = { git = "https://github.com/zcash/librustzcash", rev = "3479db432b4bf51a87d0d73c426c8963d82f7418" }
+zcash_transparent = { git = "https://github.com/zcash/librustzcash", rev = "3479db432b4bf51a87d0d73c426c8963d82f7418" }
+zip321 = { git = "https://github.com/zcash/librustzcash", rev = "3479db432b4bf51a87d0d73c426c8963d82f7418" }
 
 [profile.release]
 lto = "thin"

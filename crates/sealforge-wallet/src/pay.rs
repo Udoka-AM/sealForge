@@ -258,15 +258,18 @@ impl Wallet {
                     .ok_or_else(|| format!("spend {i} missing from the bundle"))
             })
             .collect::<Result<_, _>>()?;
-        let pczt = Creator::build_from_parts(result.pczt_parts).ok_or("PCZT creation failed")?;
+        let pczt = Creator::build_from_parts(result.pczt_parts)
+            .map_err(|e| format!("PCZT creation failed: {e:?}"))?;
         let pczt = IoFinalizer::new(pczt)
             .finalize_io(rng())
             .map_err(|e| format!("IO finalizer: {e:?}"))?;
         let pczt = Prover::new(pczt)
+            .map_err(|e| format!("proving: {e:?}"))?
             .create_ironwood_proof(rng(), proving_key())
             .map_err(|e| format!("proving: {e:?}"))?
             .finish();
-        let mut signer = Signer::new(pczt).map_err(|e| format!("signer: {e:?}"))?;
+        let mut signer = Signer::new(pczt, self.keys.params().network_type())
+            .map_err(|e| format!("signer: {e:?}"))?;
         for index in spend_indices {
             signer
                 .sign_ironwood(rng(), index, &ask)
@@ -280,7 +283,7 @@ impl Wallet {
         tx.write(&mut raw).map_err(|e| e.to_string())?;
         let txid = tx.txid().to_string();
         // The builder's default for the branch: 40 blocks before NU7, 120
-        // from NU7 (ZIP 218), about 50 minutes either way. Read it back from
+        // from NU7 (ZIP 218) and under NU8, about 50 minutes either way. Read it back from
         // the transaction so the wallet frees the notes exactly when the
         // network stops accepting it.
         let expiry_height = u32::from(tx.expiry_height());

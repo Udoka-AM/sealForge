@@ -78,4 +78,5 @@ Stated first because every protection below depends on them.
 5. **Exit behaviour matters.** A bidder who exits all refund notes at once recreates their refund amount. The exit path must warn about this.
 6. **Rare, large refunds** in small auctions can produce a uniquely sized note (the residual 0.1–0.4%, [evidence/linkability.md](evidence/linkability.md)).
 7. **Unreadable memos and unusable refund addresses** can't be refunded automatically. They are kept for manual review (SECURITY-REVIEW F2).
-8. **Mainnet has not been run.** Mainnet gates are listed in [SECURITY-REVIEW.md](SECURITY-REVIEW.md) §Open items and the docs site roadmap.
+8. **Unreleased Zcash libraries.** Until the wallet crates and `pczt` have NU8 releases, sealForge builds against one commit of librustzcash's `main` branch ([VERSIONS.md](VERSIONS.md)) rather than published releases. That code has had its maintainers' review and CI but not a release's, and crates.io's immutability does not protect it: the pin is an exact commit, and `deny.toml` allows no other git source. Move back to the releases when they are out.
+9. **Mainnet has not been run.** Mainnet gates are listed in [SECURITY-REVIEW.md](SECURITY-REVIEW.md) §Open items and the docs site roadmap.

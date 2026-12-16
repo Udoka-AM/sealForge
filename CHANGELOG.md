@@ -17,6 +17,8 @@ All notable changes to sealForge are recorded here. The format follows [Keep a C
 
 ### Changed
 
+- NU8: escrow refunds, payouts and consolidations, browser bids and the trustee checks build and check transactions with NU8's consensus branch ID (`0x42E13092`; testnet from block 4,726,000, mainnet from 3,685,000). Since NU8 activated on testnet on 2026-12-11, nodes refused every transaction sealForge built, as it still carried NU7's branch ID, so testnet auctions could not settle (`docs/evidence/nu8.md`). Transactions stay version 6. The wallet crates and `pczt` have no NU8 release yet, so every librustzcash crate comes from one pinned commit through `[patch.crates-io]`, and `deny.toml` allows that one git source; `docs/VERSIONS.md` says when to move back to releases. Upgraded: `zcash_protocol` 0.12, `zcash_primitives` 0.32, `zcash_keys` 0.18, `zcash_address` 0.15, `zcash_proofs` 0.32, `zip321` 0.11, `orchard` 0.17 and `sapling-crypto` 0.10. The four browser WebAssembly modules are rebuilt. A trustee or browser built before this upgrade refuses requests built after it, and the other way round: update the coordinator, the CLI and the website together.
+- Dependencies: `bip0039` 0.15 (the browser wallet's recovery phrases; same words and seeds), serde 1.0.230, chrono 0.4.46, tonic 0.14.11, hyper 1.13.1 and incrementalmerkletree 0.9.2.
 - Fees follow ZIP 2009 (#66): from block 3,590,000 on Mainnet and 4,465,026 on Testnet, escrow refunds, payouts and consolidations, and bids from the browser wallet, pay 1,000 zatoshis per logical action instead of 5,000 (a two-action refund: 0.00002 ZEC instead of 0.0001). The rate is chosen by the transaction's target height (`sealforge_core::zip317`); regtest keeps the old rate. Recent blocks show both networks mining transactions at the new rate, and a full testnet auction's refunds and payout paid exactly 1,000 zatoshis per action (`docs/evidence/zip2009-fees.md`).
 - Trustee checks re-vendored from frost-zec v0.2.2 (was `c417ced`): a fee is bounded by ZIP 2009's rate for a transaction that can still be mined after the reduction height. Until 1 February 2027 a fee up to the old rate passes with a warning, for coordinators that are not updated; from then on it is refused. Also newer chain checkpoints for the expiry bound, and the upstreamed form of the zero-change rule.
 - Dependencies: rustls 0.23.48, sha2 0.11.3 and blake3 1.8.9. rustls now marks its ring backend deprecated because ring has no post-quantum key exchange; the lightwallet connection keeps ring, since it carries public chain data and transactions that are already signed. The four browser WebAssembly modules are rebuilt.
@@ -28,6 +30,7 @@ All notable changes to sealForge are recorded here. The format follows [Keep a C
 
 ### Security
 
+- Trustees, the browser wallet and the coordinator's escrow wallet now refuse to sign a PCZT whose coin type is another network's: `pczt`'s Signer checks it against the signer's own network. Its Signer also checks each output's `user_address` against the output it describes (ZIP 374).
 - `serde_json` 1.0.154 → 1.0.157 for RUSTSEC-2026-0649 (a `RawValue` deserialized from a map skipped JSON validation) and RUSTSEC-2026-0650 (deeply nested untrusted input could overflow the stack while parsing a `Value`). The WebAssembly modules are rebuilt with it.
 
 ### Fixed

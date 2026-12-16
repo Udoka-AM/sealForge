@@ -16,6 +16,17 @@ use zcash_protocol::memo::MemoBytes;
 
 const DIR: &str = "tests/vectors/tamper";
 
+/// sealForge: accepted PCZTs whose change output carries the payee's
+/// `user_address`, as (case, Ironwood output). The fixtures were generated
+/// before pczt's Signer checked `user_address` (librustzcash#3689, ZIP 374),
+/// and it now refuses them for that output, so their sighash can't be
+/// computed. frost-zec's own checks still accept them and show the approved
+/// payment, which is asserted above. Remove once frost-zec regenerates them.
+const CHANGE_NAMED_AS_PAYEE: &[(&str, usize)] = &[
+    ("user-address-not-the-one-paid", 1),
+    ("user-address-other-network", 1),
+];
+
 fn sha256(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))
 }
@@ -97,11 +108,30 @@ fn every_shared_tamper_case_passes() {
             expected_payments(&case, network),
             "{id}: the accepted PCZT does not show the approved payments"
         );
-        assert_eq!(
-            hex::encode(pczt_io::sighash(&pczt).unwrap()),
-            case["accepted"]["sighash"],
-            "{id}: sighash"
-        );
+        match CHANGE_NAMED_AS_PAYEE
+            .iter()
+            .find(|(case_id, _)| *case_id == id)
+        {
+            // sealForge: the library refuses this fixture itself now; see
+            // CHANGE_NAMED_AS_PAYEE.
+            Some((_, output)) => {
+                let error = pczt_io::sighash(&pczt, network).expect_err(id).to_string();
+                assert!(
+                    error.contains(&format!(
+                        "UserAddress {{ output: Ironwood({output}), error: Mismatch }}"
+                    )),
+                    "{id}: {error}"
+                );
+            }
+            None => assert_eq!(
+                hex::encode(
+                    pczt_io::sighash(&pczt, network)
+                        .unwrap_or_else(|e| panic!("{id}: sighash: {e}"))
+                ),
+                case["accepted"]["sighash"],
+                "{id}: sighash"
+            ),
+        }
 
         let Some(refused_sha) = case.get("refused").map(|r| &r["sha256"]) else {
             assert!(!dir.join("refused.pczt").exists(), "{id}");

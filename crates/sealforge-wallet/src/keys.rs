@@ -10,14 +10,14 @@ use zcash_protocol::consensus::Parameters;
 /// A fresh 24-word phrase from 32 bytes of caller-supplied entropy (the
 /// browser's `crypto.getRandomValues`, or the OS generator natively).
 pub fn phrase_from_entropy(entropy: [u8; 32]) -> Result<String, String> {
-    Mnemonic::<English>::from_entropy(entropy.to_vec())
+    Mnemonic::<English>::from_entropy(&entropy[..])
         .map(|m| m.phrase().to_owned())
         .map_err(|e| format!("bad entropy: {e}"))
 }
 
 /// Whether a phrase is a valid English BIP-39 phrase (words and checksum).
 pub fn phrase_is_valid(phrase: &str) -> bool {
-    Mnemonic::<English>::from_phrase(normalize(phrase)).is_ok()
+    Mnemonic::<English>::from_phrase(&normalize(phrase)).is_ok()
 }
 
 fn normalize(phrase: &str) -> String {
@@ -38,12 +38,12 @@ pub struct Keys {
 
 impl Keys {
     pub fn from_phrase(params: ChainParams, phrase: &str) -> Result<Self, String> {
-        let mnemonic = Mnemonic::<English>::from_phrase(normalize(phrase))
+        let mnemonic = Mnemonic::<English>::from_phrase(&normalize(phrase))
             .map_err(|_| "That isn't a valid 24-word recovery phrase.".to_owned())?;
         let seed = mnemonic.to_seed("");
         let usk = UnifiedSpendingKey::from_seed(&params, &seed, zip32::AccountId::ZERO)
             .map_err(|e| format!("deriving keys: {e:?}"))?;
-        let sk = usk.orchard();
+        let sk = usk.orchard().ok_or("deriving keys: no Orchard key")?;
         Ok(Self {
             params,
             fvk: FullViewingKey::from(sk),
