@@ -5,7 +5,8 @@
 //! the network relays and mines transactions that pay it: it fetches every
 //! transaction in the range with no transparent part and tallies the fee each
 //! one paid (its shielded value balances). Transactions with transparent inputs
-//! are skipped: their fee needs the spent outputs' values.
+//! are skipped: their fee needs the spent outputs' values. So are v7 coinbase
+//! transactions (NU8), which collect fees rather than pay them.
 //!
 //!   fee_census <network: mainnet|testnet> <endpoint> <from> <to>
 
@@ -70,10 +71,14 @@ async fn main() -> anyhow::Result<()> {
             skipped += 1;
             continue;
         }
-        let fee = tx
+        // No fee: a v7 coinbase transaction, which collects fees (NU8).
+        let Some(fee) = tx
             .fee_paid(|_| Ok::<Option<Zatoshis>, BalanceError>(None))
             .map_err(|e| anyhow::anyhow!("{e:?}"))?
-            .ok_or_else(|| anyhow::anyhow!("no fee"))?;
+        else {
+            skipped += 1;
+            continue;
+        };
         let actions = tx.orchard_bundle().map_or(0, |b| b.actions().len())
             + tx.ironwood_bundle().map_or(0, |b| b.actions().len())
             + tx.sapling_bundle().map_or(0, |b| {
@@ -85,7 +90,7 @@ async fn main() -> anyhow::Result<()> {
         shielded += 1;
     }
     println!(
-        "{} blocks {from}..={to}: {} transactions, {shielded} fully shielded, {skipped} with a transparent part (skipped)",
+        "{} blocks {from}..={to}: {} transactions, {shielded} fully shielded, {skipped} with a transparent part or none to pay (skipped)",
         args[1],
         txs.len()
     );
