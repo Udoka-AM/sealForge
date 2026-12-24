@@ -7,10 +7,9 @@
 | | |
 |---|---|
 | Owner | Udoka (Udoka-AM) |
-| Track | Zecathon **Private Markets** (+ Grand Prize) |
 | Status | Approved for build, v0.1 |
-| Build window | Oct 6 – Oct 26, 2026. Submission deadline Oct 28, 23:59 UTC |
-| Related | [PRODUCT.md](PRODUCT.md), [02-TRD.md](02-TRD.md), [06-IMPLEMENTATION-PLAN.md](06-IMPLEMENTATION-PLAN.md) |
+| Build window | Oct 6 – Oct 26, 2026, first release Oct 28 |
+| Related | [02-TRD.md](02-TRD.md), [06-IMPLEMENTATION-PLAN.md](06-IMPLEMENTATION-PLAN.md) |
 
 ---
 
@@ -28,7 +27,7 @@
 | **Bidder (cross-chain)** | Holds USDC/ETH (later SOL) in MetaMask/Phantom and has no Zcash wallet | Bid without learning Zcash first, understand exactly how private the path is, and get refunds back privately |
 | **Auction organiser** | NFT/collectible issuer, token project, community treasury, Zcash ecosystem team (e.g. a name registry such as Zcash Name Service, Zilkroad) | Run a credible sale that buyers trust, without custodying funds alone, and get a provable public result |
 | **Trustee** | Independent auditor, community signer, organiser's own signer | Co-sign escrow spends (refunds, payout) and never be able to move funds alone |
-| **Auditor / journalist / judge** | Anyone sceptical of the result (ZachXBT-style investigators, press) | Recompute clearing price, volume and winners from the chain, without trusting the organiser |
+| **Auditor / journalist** | Anyone sceptical of the result (ZachXBT-style investigators, press) | Recompute clearing price, volume and winners from the chain, without trusting the organiser |
 
 ## 1.3 Problem and current workaround
 
@@ -47,7 +46,7 @@
 | Outcome | Measurable signal | Target (by Oct 26) |
 |---|---|---|
 | Live, real auction | Mainnet auction settled with FROST 2-of-3 escrow | ≥ 1 auction, ≥ 25 bids, 100% refunds paid |
-| Public auditability | Independent reruns of the auditor that match the published Merkle root | ≥ 1 outside person (judge/community) reproduces the result. 100% match |
+| Public auditability | Independent reruns of the auditor that match the published Merkle root | ≥ 1 outside person (from the community) reproduces the result. 100% match |
 | Cross-chain reach | Bids placed via ShieldRamp (USDC/ETH → shielded bid) | ≥ 3 cross-chain bids |
 | Measured privacy | % of refunds a heuristic attacker links to bids (amount + timing) | < 5% with sealForge vs ~100% for the naive flow |
 | Reusability | Time for a new team to run a testnet auction from the quickstart | ≤ 10 minutes |
@@ -65,7 +64,7 @@
 | F7 | **Refund Engine**: canonical denominations (1/2/5 × 10^k), random delays, cross-bidder batching, FROST co-signed PCZTs | Refunds can't be linked back to bids by amount or timing | **P0** |
 | F8 | **ShieldRamp widget**: USDC/ETH → NEAR Intents 1Click → ephemeral in-browser Zcash wallet (WebZjs) → shield → delayed bid | Non-Zcash users can bid privately without installing a Zcash wallet | **P1** |
 | F9 | **Linkability Score** shown before signing (amount uniqueness, time gap, transparent hops, denomination fit) | Users see residual risk honestly before committing funds | **P1** |
-| F10 | **Linkability test harness** + published chart (naive vs sealForge) | Judges and users see the privacy claim measured | **P1** |
+| F10 | **Linkability test harness** + published chart (naive vs sealForge) | Users see the privacy claim measured | **P1** |
 | F11 | **Organiser console** (web) + `sealforge` CLI (`init`, `dkg`, `close`, `publish`, `refund`) | Organisers and trustees operate auctions without hand-written scripts | **P1** |
 | F12 | **Embeddable widget** `@sealforge/shieldramp` + "run your own auction in 10 minutes" guide | Other teams can reuse the kit | **P1** |
 | F13 | **Commit-reveal mode** (bucketed budget deposit + `H(price ‖ salt)` memo, reveal after close) | Bids stay hidden even from trustees during the auction | **P2 (stretch), built** (task 4.6). The organiser chooses it per auction ("Sealed reveal") |

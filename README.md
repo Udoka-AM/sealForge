@@ -62,7 +62,6 @@ viewing key: the evidence does not depend on our servers.
 | **Read the docs** | [docs.sealforge.auction](https://docs.sealforge.auction) — protocol spec, Zcash integration reference, security, verification, guides and API ([source](docs/site)) |
 | **Audit a real auction** | [25 bids, 10 units](https://sealforge.auction/audit/K7GHHBC4GP) · [7 bids, 4 winners](https://sealforge.auction/audit/KE5DFF4PDA) · [3 bids, one never revealed](https://sealforge.auction/audit/YA0SPKW0RA) — press **Rescan the chain in my browser** and recompute it yourself |
 | **Why it matters commercially** | [docs/BUSINESS.md](docs/BUSINESS.md) |
-| **What it does, in product terms** | [docs/PRODUCT.md](docs/PRODUCT.md) |
 | **What is shipped, and what is sequenced** | [Status](#status) |
 | **Is it safe?** | [Threat model](docs/THREAT-MODEL.md) · [Security review](docs/SECURITY-REVIEW.md) · [Audit readiness package](docs/AUDIT.md) · [Report a vulnerability](SECURITY.md) |
 | **Run your own auction** | [docs/QUICKSTART.md](docs/QUICKSTART.md) |
@@ -280,7 +279,7 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 
 | | |
 |---|---|
-| [Business case](docs/BUSINESS.md) | [Product description](docs/PRODUCT.md) |
+| [Business case](docs/BUSINESS.md) | [Documentation site](https://docs.sealforge.auction) |
 | [PRD](docs/01-PRD.md) | [Implementation plan](docs/06-IMPLEMENTATION-PLAN.md) |
 | [TRD](docs/02-TRD.md) | [App flow](docs/03-APP-FLOW.md) |
 | [UI/UX brief](docs/04-UI-UX-BRIEF.md) | [Backend schema](docs/05-BACKEND-SCHEMA.md) |
@@ -294,7 +293,7 @@ Contributions are welcome: start with [CONTRIBUTING.md](CONTRIBUTING.md), and fo
 
 ## History
 
-sealForge started at the [Zecathon](https://thezecathon.com) in October 2026, in the Private Markets track; the original write-up is kept in [docs/history/zecathon-2026](docs/history/zecathon-2026/WRITEUP.md). It has been developed since as an open-source project for the Zcash ecosystem.
+sealForge's first version was built in October 2026, and it has been developed since as an open-source project for the Zcash ecosystem.
 
 ## Licence
 

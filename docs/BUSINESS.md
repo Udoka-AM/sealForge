@@ -139,7 +139,7 @@ Stated plainly, because the same honesty is what makes the audit claim credible:
 | | |
 |---|---|
 | Try an auction, audit it yourself | [sealforge.auction](https://sealforge.auction) |
-| What it does, in product terms | [PRODUCT.md](PRODUCT.md) |
+| What it does, in product terms | [docs.sealforge.auction](https://docs.sealforge.auction) |
 | What is shipped and what is sequenced | [README › Status](../README.md#status) |
 | What it does not protect against | [THREAT-MODEL.md](THREAT-MODEL.md) |
 | Refund unlinkability, measured | [evidence/linkability.md](evidence/linkability.md) |

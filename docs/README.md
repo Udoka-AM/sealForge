@@ -40,10 +40,8 @@ Written to plan the first build in October 2026. Kept as they were; where they d
 
 | Doc | Purpose |
 |---|---|
-| [PRODUCT.md](PRODUCT.md) | Product description from the build plan |
 | [01-PRD.md](01-PRD.md) | Product requirements: users, goals, features, acceptance criteria, open questions |
 | [02-TRD.md](02-TRD.md) | Technical requirements: stack, hosting, auth, architecture, security |
 | [03-APP-FLOW.md](03-APP-FLOW.md) | Screens, journeys, per-action states |
 | [04-UI-UX-BRIEF.md](04-UI-UX-BRIEF.md) | Visual direction |
 | [06-IMPLEMENTATION-PLAN.md](06-IMPLEMENTATION-PLAN.md) | Milestones and tasks |
-| [history/zecathon-2026/](history/zecathon-2026/) | The Zecathon 2026 submission write-up and demo script, where the project started |

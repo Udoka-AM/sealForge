@@ -151,5 +151,5 @@ Scale ratio ≈ 1.25. Max reading width 68ch.
 | "How it works" diagram (bid → escrow → audit → refund) | SVG | Team C, by Oct 21 |
 | Linkability chart (naive vs sealForge) | SVG/PNG from the harness | Team C, by Oct 23 |
 | Demo lot artwork (Zcon7 pass) | PNG/WebP | Design, by Oct 19 |
-| Screenshots for README and submission | PNG | Team C, Oct 25 |
+| Screenshots for README and release notes | PNG | Team C, Oct 25 |
 | Demo video (≤ 3 min) | MP4 | Team C, Oct 26 |
