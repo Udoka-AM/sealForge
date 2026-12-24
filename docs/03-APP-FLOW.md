@@ -131,7 +131,7 @@ After close: notification banner on **S2/S9** → **S10 Verify** → "Included �
 3. Mandatory seed backup + passphrase before any funds move.
 
 **Organiser (account setup = key setup):**
-1. `cargo install --git https://github.com/Udoka-AM/sealForge sealforge-cli && sealforge init` creates `~/.sealforge/organiser.key` and registers the public key with the coordinator (invite code for the hackathon instance).
+1. `cargo install --git https://github.com/Udoka-AM/sealForge sealforge-cli && sealforge init` creates `~/.sealforge/organiser.key` and registers the public key with the coordinator (invite code for the instance).
 2. `sealforge auction new` (or S14) creates the draft and emails/sends trustees an invite code out of band.
 3. Each trustee runs `sealforge trustee join <invite>` → DKG rounds → done. S15 shows ✓ for each trustee.
 4. Fund the fee buffer → **Open**.

@@ -165,7 +165,7 @@ No analytics or third-party trackers ship in the bid or ShieldRamp flows. Server
 - `integration.yml` (manual + nightly): testnet integration suite against the staging VM (needs `TESTNET_*` secrets).
 - Vercel Git integration deploys frontend previews per PR and production on merge to `main`.
 - Backend deploys: `release.yml` builds the coordinator Docker image to GHCR on tag `v*`. The VM pulls it with `docker compose pull && up -d` (manual, documented in `infra/README.md`).
-- Branching: trunk-based. Short-lived feature branches → PR → squash merge. Tag `v0.1.0` for submission.
+- Branching: trunk-based. Short-lived feature branches → PR → squash merge. Tag `v0.1.0` for the first release.
 
 ## 2.10 Key technical decisions and tradeoffs
 

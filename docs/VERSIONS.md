@@ -20,7 +20,7 @@ Filled in during Milestone 1, task 1.2 (PRD open question Q1). Each row records 
 | FROST | `reddsa =0.5.2` (`frost` feature), `frost-rerandomized =3.0.0` | `Cargo.toml` | 2026-10-14 | 2026-11-13 | The FROST(Pallas, BLAKE2b-512) ciphersuite isn't in reddsa 0.6. See docs/spikes/frost-pczt.md |
 | `reddsa` | 0.6.1 | `Cargo.toml` | 2026-10-14 | 2026-11-13 | Orchard's RedPallas; used to check FROST output verifies as a consensus signature |
 
-The browser wallet is `sealforge-wallet`, librustzcash compiled to WebAssembly. Earlier plans named WebZjs and `zcash-devtool`; neither is used (see [01-PRD.md](01-PRD.md) Q1 and [PRODUCT.md](PRODUCT.md) for that design history).
+The browser wallet is `sealforge-wallet`, librustzcash compiled to WebAssembly. Earlier plans named WebZjs and `zcash-devtool`; neither is used (see [01-PRD.md](01-PRD.md) Q1 for that design history).
 
 ## librustzcash at one commit, for NU8
 
